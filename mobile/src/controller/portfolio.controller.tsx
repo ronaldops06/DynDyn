@@ -13,13 +13,14 @@ import {
 import {loadInternalCategory} from './category.controller';
 import {loadSynchronizationByCreationsDateAndOperation, setLastSynchronization} from "./synchronization.controller";
 import {constants} from "../constants";
-import Moment from "moment/moment";
 import {deletePortfolio, getPortfolios, postPortfolio, putPortfolio} from "../services/portfolio.api";
 import {Alert} from "react-native";
 import {existsTransactionRelationshipPortfolio} from "../repository/transaction.repository";
 import {selectTotalsByTreePortfolio} from "../repository/balance.repository";
 import {getUserLoginEncrypt} from "../utils";
 import {PortfolioAttribute} from "../interfaces/interfaces";
+import {selectAttributeById} from "../repository/attribute.repository";
+import {synchronizationAllAttribute} from "./attribute.controller";
 
 /**
  * Método responsável por retornar a conta persistida internamente para ser utilizada como referência.
@@ -31,20 +32,20 @@ import {PortfolioAttribute} from "../interfaces/interfaces";
  * @returns {Promise<I.Portfolio>} - Promisse com o objeto da conta interno
  */
 export const loadInternalPortfolio = async (portfolio: I.Portfolio): Promise<I.Portfolio> => {
+    let login = await getUserLoginEncrypt();
+    let internalPortfolio = await selectPortfolioById(login, portfolio.Id);
+    if (internalPortfolio !== undefined)
+        return internalPortfolio;
+
+    if (!portfolio.Category)
+        throw new Error(`Portfolio ${portfolio.Id} does not include a category.`);
 
     portfolio.Category = await loadInternalCategory(portfolio.Category);
     
-    if (portfolio.ParentPortfolio !== null)
+    if (portfolio.ParentPortfolio)
         portfolio.ParentPortfolio = await loadInternalPortfolio(portfolio.ParentPortfolio);
 
-    let login = await getUserLoginEncrypt();
-    let internalPortfolio = await selectPortfolioById(login, portfolio.Id);
-
-    if (internalPortfolio === undefined) {
-        internalPortfolio = await insertPortfolio(login, portfolio);
-    }
-
-    return internalPortfolio;
+    return insertPortfolio(login, portfolio);
 }
 
 export const loadAllPortfolioInternal = async (pageNumber: Number | null, groupsPortfolios:number[] | null, activated: boolean | null): Promise<I.Response> => {
@@ -85,7 +86,7 @@ export const synchronizationAllPortfolio= async (): Promise<I.Response | null> =
     console.log("inicio sync portfolio");
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.portfolio);
 
-    let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
 
     let response = await getPortfolios(params);
 
@@ -100,6 +101,25 @@ export const synchronizationAllPortfolio= async (): Promise<I.Response | null> =
 
         if (item.ParentPortfolio)
             item.ParentPortfolio = await loadInternalPortfolio(item.ParentPortfolio);
+
+        for (const portfolioAttribute of item.Attributes ?? []) {
+            const attribute = await selectAttributeById(login, portfolioAttribute.Attribute.Id);
+            if (!attribute)
+                throw new Error(`Atributo ${portfolioAttribute.Attribute.Id} do portfólio ${item.Id} não encontrado na base local.`);
+
+            portfolioAttribute.Attribute.InternalId = attribute.InternalId;
+
+            if (portfolioAttribute.AttributeOption) {
+                const attributeOption = attribute.Options?.find(
+                    option => option.Id === portfolioAttribute.AttributeOption?.Id
+                );
+
+                if (!attributeOption)
+                    throw new Error(`Opção ${portfolioAttribute.AttributeOption.Id} do atributo ${portfolioAttribute.Attribute.Id} não encontrada na base local.`);
+
+                portfolioAttribute.AttributeOption.InternalId = attributeOption.InternalId;
+            }
+        }
 
         let portfolio = await selectPortfolioById(login, item.Id);
         if (portfolio === undefined) {
@@ -117,7 +137,11 @@ export const synchronizationAllPortfolio= async (): Promise<I.Response | null> =
 }
 
 export const loadAllPortfolio = async (pageNumber: Number | null, groupsPortfolios:number[] | null, activated: boolean | null): Promise<I.Response> => {
-    let response = await synchronizationAllPortfolio();
+    let response = await synchronizationAllAttribute();
+    if (response && !response.isLogged)
+        return response;
+
+    response = await synchronizationAllPortfolio();
     if (response && !response.isLogged)
         return response;
     
@@ -165,8 +189,7 @@ const populateInternalFields = (portfolio: I.Portfolio, response: I.Response) =>
 
     if (portfolio.ParentPortfolio !== null)
         response.data.ParentPortfolio.InternalId = portfolio.ParentPortfolio?.InternalId;
-console.log("externo", response.data.Attributes);
-console.log("local", portfolio.Attributes);
+
     for (const attribute: I.PortfolioAttribute of response.data.Attributes) {
         let attributeSrc = portfolio.Attributes?.find(x => x.Attribute.Id === attribute.Attribute.Id);
         attribute.Attribute.InternalId = attributeSrc.Attribute.InternalId;

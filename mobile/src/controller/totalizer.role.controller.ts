@@ -11,7 +11,6 @@ import {
 } from "../repository/totalizer.role.repository";
 import {constants} from "../constants";
 import {loadSynchronizationByCreationsDateAndOperation, setLastSynchronization} from "./synchronization.controller";
-import Moment from "moment/moment";
 import {getTotalizersRoles, deleteTotalizerRole, postTotalizerRole, putTotalizerRole} from "../services/totalizer.role.api";
 import {loadInternalOperationRole} from "./operation.role.controller";
 
@@ -32,7 +31,7 @@ export const synchronizationAllTotalizerRole = async (): Promise<I.Response | nu
     console.log("inicio sync totalizer");
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.totalizerRole);
 
-    let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
 
     let response = await getTotalizersRoles(params);
 

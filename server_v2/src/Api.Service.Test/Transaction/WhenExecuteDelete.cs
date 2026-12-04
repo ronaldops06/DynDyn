@@ -17,13 +17,13 @@ namespace Api.Service.Test.Transaction
             RepositoryMock.Setup(m => m.SelectByIdAsync(It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(transactionEntity);
             RepositoryMock.Setup(m => m.SelectTransactionByParentTransactionIdAsync(It.IsAny<int>(), It.IsAny<int>())).ReturnsAsync(It.IsAny<IEnumerable<TransactionEntity>>());
             RepositoryMock.Setup(m => m.DeleteAsync(It.IsAny<int>())).ReturnsAsync(true);
-            TransactionService service = new TransactionService(UserServiceMock.Object, RepositoryMock.Object, OperationServiceMock.Object, TrashServiceMock.Object, Mapper);
+            TransactionService service = new TransactionService(UserServiceMock.Object, RepositoryMock.Object, OperationServiceMock.Object, OperationRoleServiceMock.Object, TrashServiceMock.Object, Mapper);
 
             var result = await service.Delete(transactionModel.Id);
             Assert.True(result);
 
             RepositoryMock.Setup(m => m.DeleteAsync(It.IsAny<int>())).ReturnsAsync(false);
-            service = new TransactionService(UserServiceMock.Object, RepositoryMock.Object, OperationServiceMock.Object, TrashServiceMock.Object, Mapper);
+            service = new TransactionService(UserServiceMock.Object, RepositoryMock.Object, OperationServiceMock.Object, OperationRoleServiceMock.Object, TrashServiceMock.Object, Mapper);
 
             result = await service.Delete(99989);
             Assert.False(result);

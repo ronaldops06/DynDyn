@@ -11,9 +11,11 @@ import TextIcon from '../../assets/text.svg';
 import BooleanIcon from '../../assets/boolean.svg';
 import DateIcon from '../../assets/today.svg';
 import ListIcon from '../../assets/list.svg';
+import InfoIcon from '../../assets/info_outline.svg';
+import ExchangeIcon from '../../assets/currency_exchange.svg';
 
 interface iconProps {
-    name: string | 'edit' | 'home' | 'account' | 'plus' | 'copy' | 'rule' | 'done' | 'next' | 'number' | 'text' | 'boolean' | 'date' | 'listoptions';
+    name: string | 'edit' | 'home' | 'account' | 'plus' | 'copy' | 'rule' | 'done' | 'next' | 'number' | 'text' | 'boolean' | 'date' | 'listoptions' | 'info' | 'exchange';
     size: number;
     color: string;
 }
@@ -50,6 +52,10 @@ const Icon = (props: iconProps) => {
                         return <RuleIcon width={props.size} height={props.size} fill={props.color}/>;
                     case 'text':
                         return <TextIcon width={props.size} height={props.size} fill={props.color}/>;
+                    case 'info':
+                        return <InfoIcon width={props.size} height={props.size} fill={props.color}/>;
+                    case 'exchange':
+                        return <ExchangeIcon width={props.size} height={props.size} fill={props.color}/>;
                         default:
                         return "";
                 }

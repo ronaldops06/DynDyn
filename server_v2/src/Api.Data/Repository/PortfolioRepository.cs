@@ -283,6 +283,10 @@ namespace Api.Data.Repository
             query = query.Include(p => p.Category);
             query = query.Include(cta => cta.ParentPortfolio);
             query = query.Include(cta => cta.ParentPortfolio.Category);
+            query = query.Include(p => p.Attributes)
+                .ThenInclude(attribute => attribute.Attribute);
+            query = query.Include(p => p.Attributes)
+                .ThenInclude(attribute => attribute.AttributeOption);
             query = query.Include(usr => usr.User).AsTracking();
 
             return query;

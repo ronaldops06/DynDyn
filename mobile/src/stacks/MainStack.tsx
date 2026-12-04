@@ -41,6 +41,7 @@ export const HomeStack = () => (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="HomeHome" component={Home} />
         <Stack.Screen name="TransactionCreate" component={TransactionCreate}/>
+        <Stack.Screen name="TransactionIncidence" component={TransactionIncidence}/>
     </Stack.Navigator>
 );
 

@@ -442,6 +442,9 @@ namespace Api.Data.Repository
             query = query.Include(imp => imp.Impacts)
                 .ThenInclude(i => i.Portfolio);
             query = query.Include(imp => imp.Impacts)
+                .ThenInclude(i => i.Portfolio)
+                .ThenInclude(portfolio => portfolio.Category);
+            query = query.Include(imp => imp.Impacts)
                 .ThenInclude(i => i.PortfolioAttribute);
             query = query.Include(usr => usr.User);
 

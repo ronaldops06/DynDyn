@@ -1,4 +1,3 @@
-import Moment from 'moment';
 import { constants } from '../constants';
 import * as I from '../interfaces/interfaces';
 import {
@@ -54,7 +53,7 @@ export const synchronizationAllCategory = async (): Promise<I.Response | null> =
     console.log("inicio sync category");
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.category);
 
-    let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
 
     let response = await getCategories(params);
 

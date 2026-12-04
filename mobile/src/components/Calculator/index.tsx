@@ -28,7 +28,7 @@ const Calculator = (props: CalculatorProps) => {
 
     useFocusEffect(
         useCallback(() => {
-            setValue(props.value.toString());
+            setValue(props.value?.toString() ?? "0");
         }, [props.show === true])
     );
 
@@ -74,22 +74,43 @@ const Calculator = (props: CalculatorProps) => {
         setValue(finalValue);
     }
     
+    const getCalculationResult = (expression: string): number => {
+        const expr = expression.replace(/,/g, '.');
+        const tokens = tokenize(expr);
+
+        if (!tokens || tokens.length === 0)
+            throw new Error("Expressão inválida");
+
+        const rpn = toRPN(tokens);
+        const result = evaluateRPN(rpn);
+
+        if (!Number.isFinite(result))
+            throw new Error("Expressão inválida");
+
+        return result;
+    }
+
+    const showCalculationError = (error: unknown) => {
+        setValue('Erro: ' + (error instanceof Error ? error.message : "Expressão inválida"));
+    }
+
     function calculate() {
         try {
-            const expr = value.replace(/,/g, '.');
-            const tokens = tokenize(expr);
-            const rpn = toRPN(tokens);
-            const result = evaluateRPN(rpn);
+            const result = getCalculationResult(value);
             const resultFormated = result.toString().replace('.', ',');
             setValue(resultFormated);
         } catch (error) {
-            setValue('Erro: ' + error.message);
+            showCalculationError(error);
         }
     }
 
     const tokenize = (expr: string) => {
-        return expr.match(/(\d+\.?\d*|\+|\-|\*|\/|\%|\(|\))/g)
-            ?.map(t => isNaN(t) ? t : parseFloat(t));
+        const tokens = expr.match(/(\d+\.?\d*|\+|\-|\*|\/|\%|\(|\))/g);
+
+        if (!tokens || tokens.join('') !== expr)
+            return undefined;
+
+        return tokens.map(t => isNaN(t) ? t : parseFloat(t));
     }
 
     const toRPN = (tokens) => {
@@ -154,6 +175,9 @@ const Calculator = (props: CalculatorProps) => {
             } else if (token === '%') {
                 const percent = stack.pop();
 
+                if (percent === undefined)
+                    throw new Error("Expressão inválida");
+
                 // Se tiver base → percentual relativo
                 if (stack.length > 0) {
                     const base = stack[stack.length - 1];
@@ -175,6 +199,9 @@ const Calculator = (props: CalculatorProps) => {
                 const b = stack.pop();
                 const a = stack.pop();
 
+                if (a === undefined || b === undefined)
+                    throw new Error("Expressão inválida");
+
                 switch (token) {
                     case '+':
                         stack.push(a + b);
@@ -192,6 +219,9 @@ const Calculator = (props: CalculatorProps) => {
             }
         }
 
+        if (stack.length !== 1)
+            throw new Error("Expressão inválida");
+
         return stack[0];
     }
     
@@ -208,8 +238,12 @@ const Calculator = (props: CalculatorProps) => {
     }
 
     const handleApply = () => {
-        props.setValue(parseFloat(value.replace(',', '.')));
-        props.setShow(false);
+        try {
+            props.setValue(getCalculationResult(value));
+            props.setShow(false);
+        } catch (error) {
+            showCalculationError(error);
+        }
     }
 
     return (

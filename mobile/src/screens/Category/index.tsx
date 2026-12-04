@@ -19,7 +19,6 @@ import Filter from "../Category/Filter";
 import {useTheme} from '../../contexts/ThemeContext';
 import {PageProcess} from "../../components/Page";
 import {CustomAlert} from "../../components/CustomAlert";
-import {excludeOperationRole} from "../../controller/operation.role.controller.ts";
 
 const Category = ({navigation, route}: {navigation: any, route: any}) => {
     const {theme} = useTheme();

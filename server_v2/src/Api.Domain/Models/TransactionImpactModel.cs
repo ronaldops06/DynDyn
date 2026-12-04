@@ -31,7 +31,7 @@ namespace Api.Domain.Models
         /// <summary>
         /// Identificador do atributo do portfólio impactado.
         /// </summary>
-        public int PortfolioAttributeId { get; set; }
+        public int? PortfolioAttributeId { get; set; }
 
         /// <summary>
         /// Atributo do portfólio impactado.
@@ -52,5 +52,10 @@ namespace Api.Domain.Models
         /// Valor do impacto.
         /// </summary>
         public double Value { get; set; }
+
+        /// <summary>
+        /// Indica se o impacto é aplicado ao saldo do portfólio.
+        /// </summary>
+        public bool AppliedToValue { get; set; }
     }
 }

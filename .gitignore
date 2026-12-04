@@ -137,4 +137,12 @@ GitHub.sublime-settings
 .history
 
 server_v2/src/Api.Data/Migrations/
+!server_v2/src/Api.Data/Migrations/
+server_v2/src/Api.Data/Migrations/*
+!server_v2/src/Api.Data/Migrations/20261129192923_TransactionImpact2.cs
+!server_v2/src/Api.Data/Migrations/20261129192923_TransactionImpact2.Designer.cs
+!server_v2/src/Api.Data/Migrations/20261130001328_TransactionImpactOptionalAttribute.cs
+!server_v2/src/Api.Data/Migrations/20261130001328_TransactionImpactOptionalAttribute.Designer.cs
+!server_v2/src/Api.Data/Migrations/20261201020133_TransactionImpactAppliedToValue.cs
+!server_v2/src/Api.Data/Migrations/20261201020133_TransactionImpactAppliedToValue.Designer.cs
 server_v2/src/.idea/

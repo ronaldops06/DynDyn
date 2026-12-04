@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Globalization;
 using Api.Data.Repository;
 using Api.Data.Test.Helpers;
@@ -6,6 +7,7 @@ using Api.Domain.Enums;
 using Data.Context;
 using Data.Repository;
 using Domain.Entities;
+using Domain.Helpers;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 using static Api.Data.Test.Helpers.BaseHelper;
@@ -15,6 +17,63 @@ namespace Api.Data.Test.Portfolio
     public class PortfolioExecuteGetAll : BaseTestGet<PortfolioEntity>, IClassFixture<DbTest>
     {
         public PortfolioExecuteGetAll(DbTest dbTest) : base(dbTest) { }
+
+        [Fact(DisplayName = "Get de Portfólio inclui atributos")]
+        public async Task Get_Por_Portfolio_Retorna_Seus_Atributos()
+        {
+            using (var context = serviceProvider.GetService<SomniaContext>())
+            {
+                var user = await new UserRepository(context).InsertAsync(UserHelper.GetLoggedUserFake());
+                var category = await new CategoryRepository(context).InsertAsync(new CategoryEntity
+                {
+                    Name = "Categoria de teste",
+                    Type = CategoryType.Conta,
+                    Status = StatusType.Ativo,
+                    UserId = user.Id
+                });
+                var attribute = await new AttributeRepository(context).InsertAsync(new AttributeEntity
+                {
+                    Name = "Atributo de teste",
+                    DataType = AttributeDataType.Number,
+                    Status = StatusType.Ativo,
+                    UserId = user.Id,
+                    Options = new List<AttributeOptionEntity>()
+                });
+                var portfolioRepository = new PortfolioRepository(context);
+
+                await portfolioRepository.InsertAsync(new PortfolioEntity
+                {
+                    Name = "Portfólio de teste",
+                    Type = PortfolioType.Ativo,
+                    Group = PortfolioGroupType.Bens,
+                    Status = StatusType.Ativo,
+                    CategoryId = category.Id,
+                    UserId = user.Id,
+                    Attributes = new List<PortfolioAttributeEntity>
+                    {
+                        new()
+                        {
+                            AttributeId = attribute.Id,
+                            ActionType = AttributeActionType.Informed,
+                            Status = StatusType.Ativo,
+                            UserId = user.Id,
+                            ValueNumber = 10
+                        }
+                    }
+                });
+
+                var page = await portfolioRepository.SelectByParamAsync(user.Id, new PageParams
+                {
+                    PageNumber = 1,
+                    PageSize = 10
+                });
+                var portfolio = Assert.Single(page.Itens);
+                var portfolioAttribute = Assert.Single(portfolio.Attributes);
+
+                Assert.NotNull(portfolioAttribute.Attribute);
+                Assert.Equal(attribute.Id, portfolioAttribute.Attribute.Id);
+            }
+        }
 
         [Fact(DisplayName = "Get de Conta")]
         [Trait("GET", "PortfolioEntity")]

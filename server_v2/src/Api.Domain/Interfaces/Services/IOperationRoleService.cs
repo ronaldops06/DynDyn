@@ -17,10 +17,10 @@ namespace Api.Domain.Interfaces.Services
         Task<OperationRoleModel> GetById(int id);
         
         /// <summary>
-        /// Método responsável por gerar os papeis de operação iniciais para o usuário.
+        /// Método responsável por retornar ou gerar os papeis de operação iniciais para o usuário.
         /// </summary>
         /// <param name="user">Modelo do usuário.</param>
-        /// <returns>Modelo da papeis de operação gerado <see cref="OperationRoleModel"/>.</returns>
+        /// <returns>Modelo do papel de operação inicial <see cref="OperationRoleModel"/>.</returns>
         Task<OperationRoleModel> GenerateInitialByUser(UserModel user);
     }
 }

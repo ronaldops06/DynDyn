@@ -13,15 +13,21 @@ import {Situation} from "../../enums/enums";
 import {constants} from "../../constants";
 import {hasAnyFilter, validateLogin} from "../../utils";
 
-import {alterOperation, excludeOperation, loadAllOperation, loadAllOperationInternal} from "../../controller/operation.controller";
+import {
+    alterOperation,
+    excludeOperation,
+    loadAllOperation,
+    loadAllOperationInternal
+} from "../../controller/operation.controller";
 import Filter from "../Operation/Filter";
 import OperationItem from "./OperationItem";
 
 import {useTheme} from '../../contexts/ThemeContext';
+import {CustomAlert} from "../../components/CustomAlert";
 
-const Operation = ({navigation, route}: {navigation: any, route: any}) => {
-    const { theme } = useTheme();
-      
+const Operation = ({navigation, route}: { navigation: any, route: any }) => {
+    const {theme} = useTheme();
+
     const [loading, setLoading] = useState(false);
     const isFirstRender = useRef(true);
     const [filter, setFilter] = useState<I.OperationFilter>({} as I.OperationFilter);
@@ -31,7 +37,7 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
     const [operationType, setOperationType] = useState<number>(constants.operationType.revenue.Id);
     const [isScrolling, setIsScrolling] = useState(false);
     const [isLoadInternal, setIsLoadInternal] = useState(true);
-    
+
     useFocusEffect(
         React.useCallback(() => {
             if (route.params?.actionNavigation === constants.actionNavigation.reload) {
@@ -41,7 +47,7 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
             }
         }, [route.params?.actionNavigation])
     );
-    
+
     useEffect(() => {
         //Faz com que não execute na abertura da tela (renderização)
         if (isFirstRender.current) {
@@ -107,14 +113,14 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
     const getOperationType = () => {
         let operationType = {...constants.operationType};
         delete operationType.transfer;
-        
+
         return operationType;
     }
-    
+
     const handleNewClick = () => {
         navigation.navigate("Operation", {
             screen: 'OperationCreate',
-            params: { isEditing: false, data: null }
+            params: {isEditing: false, data: null}
         });
     }
 
@@ -122,60 +128,39 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
         if (!isScrolling)
             navigation.navigate("Operation", {
                 screen: 'OperationCreate',
-                params: { isEditing: true, data: data }
+                params: {isEditing: true, data: data}
             });
     }
 
-    const onSwipeLeft = (data: I.Operation) => {
-        Alert.alert("Atenção!",
-            "Esta operação terá o status alterado. Deseja continuar?",
-            [
-                {
-                    text: "Não",
-                    style: "cancel"
-                },
-                {
-                    text: "Sim",
-                    onPress: async () => {
-                        data.Status = (data.Status === constants.status.active.Id) ? constants.status.inactive.Id : constants.status.active.Id;
-                        let response = await alterOperation(data);
-                        validateLogin(response, navigation);
+    const onSwipeLeft = async (data: I.Operation) => {
+        await CustomAlert("Atenção!",
+            "Esta operação será excluída. Deseja continuar?",
+            async () => {
+                let response = await excludeOperation(data.Id, data.InternalId);
+                validateLogin(response, navigation);
 
-                        setOperations((prevOperations) =>
-                            prevOperations.map((item) =>
-                                item.Id === data.Id ? data : item
-                            )
-                        );
-                    }
+                if (response.success) {
+                    setIsLoadInternal(true);
+                    setOperations([]);
                 }
-            ],
-            {cancelable: false}
-        );
+            });
     }
 
-    const onSwipeRight = (data: I.Operation) => {
-        Alert.alert("Atenção!",
-            "Esta operação será excluída. Deseja continuar?",
-            [
-                {
-                    text: "Não",
-                    style: "cancel"
-                },
-                {
-                    text: "Sim",
-                    onPress: async () => {
-                        let response = await excludeOperation(data.Id, data.InternalId);
-                        validateLogin(response, navigation);
+    const onSwipeRight = async (data: I.Operation) => {
 
-                        if (response.success) {
-                            setIsLoadInternal(true);
-                            setOperations([]);
-                        }
-                    }
-                }
-            ],
-            {cancelable: false}
-        );
+        await CustomAlert("Atenção!",
+            "Esta operação terá o status alterado. Deseja continuar?",
+            async () => {
+                data.Status = (data.Status === constants.status.active.Id) ? constants.status.inactive.Id : constants.status.active.Id;
+                let response = await alterOperation(data);
+                validateLogin(response, navigation);
+
+                setOperations((prevOperations) =>
+                    prevOperations.map((item) =>
+                        item.Id === data.Id ? data : item
+                    )
+                );
+            });
     }
 
     const filterData = (operations: I.Operation[]): I.Operation[] => {
@@ -183,7 +168,7 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
 
         if (filter.Situation != undefined && filter.Situation !== Situation.All) {
             result = result.filter(item => {
-                return filter.Situation !== Situation.All ? item.Status === filter.Situation: item;
+                return filter.Situation !== Situation.All ? item.Status === filter.Situation : item;
             });
         }
 
@@ -210,7 +195,7 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
                 return item.Name.toLowerCase().includes(filter.Search);
             })
         }
-        
+
         return result;
     };
 
@@ -240,7 +225,7 @@ const Operation = ({navigation, route}: {navigation: any, route: any}) => {
                 pageNumber={pageNumber}
                 handlePageNumber={setPageNumber}
                 handleScrolling={setIsScrolling}
-                renderItem={({ item }) => (
+                renderItem={({item}) => (
                     <OperationItem
                         data={item}
                         onPress={handleItemClick}

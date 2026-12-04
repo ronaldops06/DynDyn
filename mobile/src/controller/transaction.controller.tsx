@@ -10,6 +10,7 @@ import {
     selectAllTransactionsView,
     selectContAll,
     selectDashboardTransactionGroupByMonthAndCategory,
+    selectDashboardTransactionsByMonth,
     selectTransactionById,
     selectTransactionByInternalId,
     selectTransactionInternalIdByExternalId,
@@ -32,6 +33,72 @@ import {getUserLoginEncrypt} from "../utils";
 import {selectTotalizerRoleByCode} from "../repository/totalizer.role.repository";
 import {calculateTotals} from "./calculate.totalizer";
 
+interface TransactionResolutionCache {
+    operations: Map<number, Promise<I.Operation>>;
+    portfolios: Map<number, Promise<I.Portfolio>>;
+    transactions: Map<number, Promise<I.Transaction>>;
+}
+
+const createTransactionResolutionCache = (): TransactionResolutionCache => ({
+    operations: new Map(),
+    portfolios: new Map(),
+    transactions: new Map()
+});
+
+const loadCachedEntity = <T,>(
+    cache: Map<number, Promise<T>>,
+    id: number,
+    load: () => Promise<T>
+): Promise<T> => {
+    const cached = cache.get(id);
+    if (cached)
+        return cached;
+
+    const pending = load();
+    cache.set(id, pending);
+    return pending;
+};
+
+const resolveTransactionImpacts = async (
+    transaction: I.Transaction,
+    cache?: TransactionResolutionCache
+) => {
+    for (const impact of transaction.Impacts ?? []) {
+        const portfolio = impact.Portfolio;
+        if (!portfolio) {
+            throw new Error(`Transaction impact ${impact.Id} does not include a portfolio.`);
+        }
+
+        if (!portfolio.InternalId) {
+            impact.Portfolio = cache
+                ? await loadCachedEntity(
+                    cache.portfolios,
+                    portfolio.Id,
+                    () => loadInternalPortfolio(portfolio)
+                )
+                : await loadInternalPortfolio(portfolio);
+        }
+
+        if (!impact.Portfolio.InternalId) {
+            throw new Error(`Portfolio ${impact.Portfolio.Id} for transaction impact ${impact.Id} was not persisted locally.`);
+        }
+
+        if (impact.PortfolioAttribute && !impact.PortfolioAttribute.InternalId) {
+            const portfolioAttributeId = impact.PortfolioAttribute.Id;
+            const portfolioAttribute = impact.Portfolio.Attributes?.find(
+                attribute => attribute.Id === portfolioAttributeId
+            );
+            if (!portfolioAttribute) {
+                throw new Error(
+                    `Portfolio attribute ${portfolioAttributeId} for portfolio ${impact.Portfolio.Id} was not found locally.`
+                );
+            }
+
+            impact.PortfolioAttribute = portfolioAttribute;
+        }
+    }
+};
+
 /**
  * Método responsável por retornar a transação persistida internamente para ser utilizada como referência.
  * Se a transação ainda não estiver persistida irá criar.
@@ -41,32 +108,92 @@ import {calculateTotals} from "./calculate.totalizer";
  * @param {I.Transaction} transaction - Objeto de transação externo
  * @returns {Promise<I.Transaction>} - Promisse com o objeto da transação interno
  */
-export const loadInternalTransaction = async (transaction: I.Transaction): Promise<I.Transaction> => {
+export const loadInternalTransaction = (
+    transaction: I.Transaction,
+    cache?: TransactionResolutionCache
+): Promise<I.Transaction> => {
+    if (cache) {
+        const cached = cache.transactions.get(transaction.Id);
+        if (cached)
+            return cached;
+    }
 
-    let login = await getUserLoginEncrypt();
-    transaction = await selectTransactionById(login, transaction.Id) ?? transaction;
-        
-    transaction.Operation = await loadInternalOperation(transaction.Operation);
-    transaction.Portfolio = await loadInternalPortfolio(transaction.Portfolio);
+    const pending = (async (): Promise<I.Transaction> => {
+        let login = await getUserLoginEncrypt();
+        transaction = await selectTransactionById(login, transaction.Id) ?? transaction;
 
-    if (transaction.DestinationPortfolio !== null)
-        transaction.DestinationPortfolio = await loadInternalPortfolio(transaction.DestinationPortfolio);
+        transaction.Operation = cache
+            ? await loadCachedEntity(cache.operations, transaction.Operation.Id, () => loadInternalOperation(transaction.Operation))
+            : await loadInternalOperation(transaction.Operation);
+        transaction.Portfolio = cache
+            ? await loadCachedEntity(cache.portfolios, transaction.Portfolio.Id, () => loadInternalPortfolio(transaction.Portfolio))
+            : await loadInternalPortfolio(transaction.Portfolio);
 
-    if (transaction.ParentTransaction !== null)
-        transaction.ParentTransaction = await loadInternalTransaction(transaction.ParentTransaction);
+        const destinationPortfolio = transaction.DestinationPortfolio;
+        if (destinationPortfolio !== null) {
+            transaction.DestinationPortfolio = cache
+                ? await loadCachedEntity(cache.portfolios, destinationPortfolio.Id, () => loadInternalPortfolio(destinationPortfolio))
+                : await loadInternalPortfolio(destinationPortfolio);
+        }
 
-    let internalTransaction = await selectTransactionById(login, transaction.Id);
+        if (transaction.ParentTransaction !== null)
+            transaction.ParentTransaction = await loadInternalTransaction(transaction.ParentTransaction, cache);
 
-    if (internalTransaction === undefined){
-        internalTransaction = await insertTransaction(login, transaction);
-    }  
+        let internalTransaction = await selectTransactionById(login, transaction.Id);
 
-    return internalTransaction;
+        if (internalTransaction === undefined) {
+            await resolveTransactionImpacts(transaction, cache);
+            internalTransaction = await insertTransaction(login, transaction);
+        }
+
+        return internalTransaction;
+    })();
+
+    if (cache)
+        cache.transactions.set(transaction.Id, pending);
+
+    return pending;
 }
 
 export const loadDashboardTransactionFromCategory = async (dateInicio: Date, dateFim: Date, operationType: number): Promise<DashboardItem[]> => {
     let login = await getUserLoginEncrypt();
     return await selectDashboardTransactionGroupByMonthAndCategory(login, dateInicio, dateFim, operationType);
+}
+
+export const loadDashboardTransactionsByMonth = async (
+    dateInicio: Date,
+    dateFim: Date
+): Promise<I.DashboardMonthlyTransaction[]> => {
+    const login = await getUserLoginEncrypt();
+    const startMonth = Moment(dateInicio).startOf('month');
+    const endMonth = Moment(dateFim).startOf('month');
+    const monthlyTotals = await selectDashboardTransactionsByMonth(
+        login,
+        startMonth.toDate(),
+        endMonth.clone().endOf('month').toDate()
+    );
+    const totalsByMonth = new Map<string, I.DashboardMonthlyTransaction>();
+    for (const item of monthlyTotals) {
+        totalsByMonth.set(item.Label, item);
+    }
+
+    const result: I.DashboardMonthlyTransaction[] = [];
+
+    for (
+        const month = startMonth.clone();
+        month.isSameOrBefore(endMonth, 'month');
+        month.add(1, 'month')
+    ) {
+        const label = month.format('YYYY-MM');
+        const totals = totalsByMonth.get(label);
+        result.push({
+            Label: label,
+            Revenue: totals?.Revenue ?? 0,
+            Expense: totals?.Expense ?? 0
+        });
+    }
+
+    return result;
 }
 
 export const loadAllTransactionsInternal = async (mountDateInicio: Date, mountDateFim: Date, pageNumber: Number): Promise<I.Response> => {
@@ -112,31 +239,57 @@ export const loadTransactionsByOperationInternalId = async (
     return await selectTransactionsByOperationInternalId(login, operationInternalId, onlyLast);
 }
 
-export const synchronizationAllOTransaction = async (mountDateInicio: Date, mountDateFim: Date): Promise<I.Response | null> => {
-    console.log("inicio sync transaction");
+export const synchronizationAllOTransaction = async (mountDateInicio: Date | null, mountDateFim: Date | null): Promise<I.Response | null> => {
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(mountDateInicio, mountDateFim, constants.operations.transaction);
+    const lastSyncDate = synchronization.ExecutionDate.toISOString();
 
-    let params = `DataCriacaoInicio=${Moment(mountDateInicio).format('YYYY-MM-DD HH:mm:ss')}&DataCriacaoFim=${Moment(mountDateFim).format('YYYY-MM-DD HH:mm:ss')}&LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    const params = [
+        mountDateInicio ? `DataCriacaoInicio=${mountDateInicio.toISOString()}` : null,
+        mountDateFim ? `DataCriacaoFim=${mountDateFim.toISOString()}` : null,
+        `LastSyncDate=${lastSyncDate}`
+    ].filter(Boolean).join('&');
     let response = await getTransactions(params);
 
-    if (response && !response.isLogged)
+    if (response && !response.isLogged) {
         return response;
+    }
 
     let transactions = response?.data ?? [];
 
     let login = await getUserLoginEncrypt();
+
+    const resolutionCache = createTransactionResolutionCache();
+
     for (const item of transactions) {
+        item.Operation = await loadCachedEntity(
+            resolutionCache.operations,
+            item.Operation.Id,
+            () => loadInternalOperation(item.Operation)
+        );
 
-        item.Operation = await loadInternalOperation(item.Operation);
-        item.Portfolio = await loadInternalPortfolio(item.Portfolio);
+        item.Portfolio = await loadCachedEntity(
+            resolutionCache.portfolios,
+            item.Portfolio.Id,
+            () => loadInternalPortfolio(item.Portfolio)
+        );
 
-        if (item.DestinationPortfolio !== undefined && item.DestinationPortfolio !== null)
-            item.DestinationPortfolio = await loadInternalPortfolio(item.DestinationPortfolio);
+        if (item.DestinationPortfolio !== undefined && item.DestinationPortfolio !== null) {
+            const destinationPortfolio = item.DestinationPortfolio;
+            item.DestinationPortfolio = await loadCachedEntity(
+                resolutionCache.portfolios,
+                destinationPortfolio.Id,
+                () => loadInternalPortfolio(destinationPortfolio)
+            );
+        }
 
-        if (item.ParentTransaction !== undefined && item.ParentTransaction !== null)
-            item.ParentTransaction = await loadInternalTransaction(item.ParentTransaction ?? {} as I.Transaction);
+        if (item.ParentTransaction !== undefined && item.ParentTransaction !== null) {
+            item.ParentTransaction = await loadInternalTransaction(item.ParentTransaction, resolutionCache);
+        }
+
+        await resolveTransactionImpacts(item, resolutionCache);
 
         let transactionInternalId = await selectTransactionInternalIdByExternalId(login, item.Id);
+
         if (transactionInternalId === undefined) {
             await insertTransaction(login, item);
         } else {
@@ -145,9 +298,10 @@ export const synchronizationAllOTransaction = async (mountDateInicio: Date, moun
         }
     }
 
-    if (response?.isConnected)
+    if (response?.isConnected) {
         await setLastSynchronization(synchronization);
-    console.log("fim sync transaction");
+    }
+
     return response;
 }
 
@@ -169,7 +323,8 @@ export const loadAndPersistAllView = async (
     if (response && !response.isLogged)
         return response;
 
-    return await loadAllTransactionsViewInternal(mountDateInicio, mountDateFim, pageNumber);
+    const page = await loadAllTransactionsViewInternal(mountDateInicio, mountDateFim, pageNumber);
+    return page;
 }
 
 export const loadTotalsTransactions = async (mountDateInicio: Date, mountDateFim: Date, expandSalary: boolean, consolidated: boolean | null = null): Promise<I.TransactionTotals> => {
@@ -208,13 +363,17 @@ export const createTransaction = async (transaction: I.Transaction): Promise<I.R
 
     if (response && !response.isLogged)
         return response;
-    
+
+    if (!response.success || response.data == null)
+        return response;
+
     populateInternalFields(transaction, response);
 
     if (transaction.Operation.InternalId === undefined)
         transaction.Operation = await loadInternalOperation(response.data.Operation);
 
     if (response.data !== null){
+        await resolveTransactionImpacts(response.data);
         let login = await getUserLoginEncrypt();
         transaction = await insertTransaction(login, response.data);
     }
@@ -236,6 +395,7 @@ export const alterTransaction = async (sourceTransaction: I.Transaction, transac
         transaction.Operation = await loadInternalOperation(transaction.Operation);
 
     if (response.data !== null){
+        await resolveTransactionImpacts(response.data);
         transaction = await updateTransaction(response.data);
         await calculateBalanceByTransactionFromUpdate(sourceTransaction, transaction);
     }
@@ -255,6 +415,29 @@ const populateInternalFields = (transaction: I.Transaction, response: I.Response
     
     if (transaction.ParentTransaction !== null)
         response.data.ParentTransaction.InternalId = transaction.ParentTransaction?.InternalId;
+
+    for (const impact of response.data.Impacts ?? []) {
+        const sourceImpacts = transaction.Impacts ?? [];
+        const sourceImpactById = sourceImpacts.find(source =>
+            source.Id !== 0 && source.Id === impact.Id
+        );
+        const responsePortfolioId = impact.Portfolio?.Id;
+        const matchingSourceImpacts = sourceImpacts.filter(source =>
+            (responsePortfolioId === undefined || responsePortfolioId === null ||
+                source.Portfolio?.Id === responsePortfolioId) &&
+            source.PortfolioAttribute?.Id === impact.PortfolioAttribute?.Id &&
+            source.ImpactType === impact.ImpactType &&
+            source.OperationType === impact.OperationType &&
+            source.Value === impact.Value
+        );
+        const sourceImpact = sourceImpactById ??
+            (matchingSourceImpacts.length === 1 ? matchingSourceImpacts[0] : undefined);
+
+        if (sourceImpact) {
+            impact.Portfolio = sourceImpact.Portfolio;
+            impact.PortfolioAttribute = sourceImpact.PortfolioAttribute;
+        }
+    }
 }
 
 export const excludeTransaction = async (transaction: I.Transaction): Promise<I.Response> => {
@@ -301,7 +484,7 @@ export const alterTransactionStatusFromList = async (
 }
 
 export const executeRecurringTransaction = async (mountDateInicio: Date): Promise<I.Response> => {
-    let params = `BaseDate=${Moment(mountDateInicio).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `BaseDate=${mountDateInicio.toISOString()}`;
 
     let response = await postRecurringTransactions(params);
 

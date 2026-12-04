@@ -115,7 +115,7 @@ namespace Api.Service.Services
             var operationRoleEntityAux = await _repository.SelectByUkAsync(user.Id, operationRoleModel.Name);
 
             if (operationRoleEntityAux != null)
-                throw new Exception("Papel de operação não disponível.");
+                return mapper.Map<OperationRoleModel>(operationRoleEntityAux);
             
             var operationRoleEntity = mapper.Map<OperationRoleEntity>(operationRoleModel);
             _repository.UnchangedParentOperationRole(operationRoleEntity);

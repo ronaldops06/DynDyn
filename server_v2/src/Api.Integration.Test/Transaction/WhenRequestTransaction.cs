@@ -185,6 +185,25 @@ namespace Api.Integration.Test.Transaction
             //Delete
             response = await Client.DeleteAsync($"{HostApi}/Transaction/{registroUpdated.Id}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+            TransactionRequestDto.Id = 0;
+            TransactionRequestDto.Impacts = new List<TransactionImpactRequestDto>
+            {
+                new()
+                {
+                    Portfolio = PortfolioAccountRequestDto,
+                    ImpactType = (int)Api.Domain.Enums.TransactionImpactType.Deduction,
+                    OperationType = (int)Api.Domain.Enums.TransactionImpactOperationType.Addition,
+                    Value = 10
+                }
+            };
+
+            response = await PostJsonAsync(TransactionRequestDto, $"{HostApi}/Transaction", Client);
+            postResult = await response.Content.ReadAsStringAsync();
+            registroPost = JsonConvert.DeserializeObject<TransactionResponseDto>(postResult);
+
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            Assert.Null(registroPost.Impacts.Single().PortfolioAttribute);
         }
     }
 }

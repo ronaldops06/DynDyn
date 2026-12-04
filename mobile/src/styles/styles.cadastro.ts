@@ -115,6 +115,16 @@ export const getStyleCadastro = (theme: any) => StyleSheet.create({
         fontSize: 16,
         fontFamily: "Open Sans"
     },
+    textTertiaryButton: {
+        color: theme.colors.quaternaryTextColor,
+        fontSize: 16,
+        fontFamily: "Open Sans"
+    },
+    textQuaternaryButton: {
+        color: theme.colors.tertiaryTextColor,
+        fontSize: 16,
+        fontFamily: "Open Sans"
+    },
     primaryAuxiliaryButton: {
         backgroundColor: theme.colors.primaryBaseColor,
         height: 40,

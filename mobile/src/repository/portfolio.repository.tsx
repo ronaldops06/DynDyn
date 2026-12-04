@@ -1,5 +1,6 @@
 import {AttributeOption, Portfolio, PortfolioAttribute} from "../interfaces/interfaces";
 import {addColumnIfNotExists, openDatabase} from "./database";
+import {selectOptionByAttributeInternalId} from "./attribute.repository";
 import {constants} from "../constants";
 import SQLite, {ResultSet} from "react-native-sqlite-storage";
 
@@ -184,36 +185,68 @@ export const updatePortfolio = async (userLogin: string, portfolio: Portfolio) =
         ]
     );
 
-    //Remove da base interna os que não vierem
-    //Remove do que veio os que já existem internamente
-    //Atualiza os que veio, que já existe internamente e que forma atualizados 
-    let itens = await selectAttributeByPortfolioInternalId(InternalId);
+    const itens = await selectAttributeByPortfolioInternalId(InternalId);
+    const incomingAttributes = Attributes ?? [];
+    const existingByAttributeId = new Map(itens.map(item => [item.Attribute.Id, item]));
+    const incomingAttributeIds = new Set(incomingAttributes.map(item => item.Attribute.Id));
+    const remove = itens.filter(item => !incomingAttributeIds.has(item.Attribute.Id));
+    const add = incomingAttributes.filter(item => !existingByAttributeId.has(item.Attribute.Id));
+    const update = incomingAttributes.filter(item => {
+        const existing = existingByAttributeId.get(item.Attribute.Id);
+        const incomingDate = item.DataAlteracao ?? item.DataCriacao;
+        const existingDate = existing?.DataAlteracao ?? existing?.DataCriacao;
+        const incomingTimestamp = incomingDate == null ? Number.NaN : Date.parse(String(incomingDate));
+        const existingTimestamp = existingDate == null ? 0 : Date.parse(String(existingDate));
 
-    let remove = itens.filter(x => !Attributes?.includes(x));
-
-    let add: PortfolioAttribute[] = [];
-    if (Attributes !== null && Attributes !== undefined)
-        add = Attributes.filter(x => !itens.includes(x));
-
-    const mapItens = new Map(itens.map(item => [item.Id, item]));
-
-    const update = Attributes?.filter(item2 => {
-        const item1 = mapItens.get(item2.Id);
-
-        return item1 &&
-            new Date(item2.DataCriacao ?? new Date()) > new Date(item1.DataCriacao ?? new Date());
+        return existing != null && Number.isFinite(incomingTimestamp) &&
+            incomingTimestamp > existingTimestamp;
     });
 
     for (const item of remove) {
-        await deletePortfolioAttribute(item.InternalId, InternalId, db);
+        await deletePortfolioAttribute(InternalId, item.InternalId, db);
     }
 
     for (const item of add) {
         await insertPortfolioAttribute(userLogin, InternalId, item, db);
     }
 
+    for (const item of incomingAttributes) {
+        const existingAttributes = itens.filter(existing => existing.Attribute.Id === item.Attribute.Id);
+
+        for (const existing of existingAttributes) {
+            if (existing.Id !== item.Id) {
+                await db.executeSql(
+                    'UPDATE portfolio_attribute SET id = ? WHERE internal_id = ?',
+                    [item.Id, existing.InternalId]
+                );
+            }
+        }
+    }
+
     for (const item of update ?? []){
-        await updatePortfolioAttribute(item, db);
+        const existing = existingByAttributeId.get(item.Attribute.Id);
+        if (!existing)
+            continue;
+
+        const attributeOptions = item.AttributeOption
+            ? await selectOptionByAttributeInternalId(existing.Attribute.InternalId)
+            : [];
+        const attributeOption = item.AttributeOption
+            ? attributeOptions.find(option => option.Id === item.AttributeOption.Id)
+            : null;
+
+        if (item.AttributeOption && !attributeOption)
+            throw new Error(`Opção ${item.AttributeOption.Id} do atributo ${item.Attribute.Id} não encontrada na base local.`);
+
+        await updatePortfolioAttribute({
+            ...item,
+            InternalId: existing.InternalId,
+            Attribute: {
+                ...item.Attribute,
+                InternalId: existing.Attribute.InternalId
+            },
+            AttributeOption: attributeOption
+        }, db);
     }
     
     return portfolio;
@@ -274,7 +307,7 @@ export const updatePortfolioAttribute = async (portfolioAttribute: PortfolioAttr
         '  , attribute_id = ?' +
         '  , data_criacao = ?' +
         '  , data_alteracao = ?' +
-        + 'WHERE internal_id = ?',
+        + ' WHERE internal_id = ?',
         [ Id,
             ValueText,
             ValueNumber,
@@ -610,7 +643,7 @@ const formatResultAttribute = (item: any): PortfolioAttribute => {
         ValueNumber: item.port_attr_value_number,
         ValueDate: item.port_attr_value_date,
         ValueBoolean: item.port_attr_value_boolean,
-        AttributeOption: {
+        AttributeOption: item.attr_opt_internal_id == null ? null : {
             InternalId: item.attr_opt_internal_id,
             Id: item.attr_opt_id,
             Label: item.attr_label,

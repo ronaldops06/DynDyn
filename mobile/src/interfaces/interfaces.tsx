@@ -218,9 +218,10 @@ export interface TransactionImpact {
     Id: number,
     Value: number,
     Portfolio: Portfolio,
-    PortfolioAttribute: PortfolioAttribute,
+    PortfolioAttribute: PortfolioAttribute | null,
     ImpactType: number,
     OperationType: number,
+    AppliedToValue: number,
     DataCriacao?: Date | null,
     DataAlteracao?: Date | null
 }
@@ -317,6 +318,12 @@ export interface CalculateBalance {
 export interface DashboardItem {
     Label: string;
     Value: number;
+}
+
+export interface DashboardMonthlyTransaction {
+    Label: string;
+    Revenue: number;
+    Expense: number;
 }
 
 export interface ValueFilter {

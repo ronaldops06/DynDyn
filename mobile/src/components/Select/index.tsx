@@ -1,5 +1,5 @@
 import React, {useState} from "react";
-import {Text, TextInput, TouchableOpacity, View} from "react-native";
+import {StyleProp, Text, TextInput, TouchableOpacity, View, ViewStyle} from "react-native";
 import BottomModal from "../BottomModal";
 import CustomScroll from "../CustomScroll";
 import TextItem from "../CustomTextInput";
@@ -26,6 +26,8 @@ interface SelectProps {
     reference?: string | undefined;
     data: SelectItemRow[];
     isEditing?: boolean | undefined;
+    disabled?: boolean | undefined;
+    containerStyle?: StyleProp<ViewStyle>;
 }
 
 const Select = (props: SelectProps) => {
@@ -40,7 +42,8 @@ const Select = (props: SelectProps) => {
         required = false,
         valueDefault = 0,
         width = '100%',
-        isEditing = false
+        isEditing = false,
+        disabled = false
     } = props;
 
     const handleItemClick = (value: number) => {
@@ -59,11 +62,12 @@ const Select = (props: SelectProps) => {
 
     return (
         <>
-            <View style={[selectStyle.container, {width: width}]}>
+            <View style={[selectStyle.container, props.containerStyle, {width: width}]}>
                 <Text style={selectStyle.label}>{props.label}</Text>
                 <TouchableOpacity
-                    style={selectStyle.containerInput}
-                    onPress={() => !isEditing && setShow(true)}>
+                    style={[selectStyle.containerInput, disabled && {opacity: 0.5}]}
+                    disabled={disabled || isEditing}
+                    onPress={() => setShow(true)}>
                     <TextInput
                         autoCapitalize={"none"}
                         style={selectStyle.input}

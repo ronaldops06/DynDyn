@@ -22,17 +22,17 @@ export const getCalculatorStyle = (theme) => StyleSheet.create({
     areaOperationRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
-        marginBottom: 10
+        marginBottom: 8
     },
     operationButton: {
         alignItems: 'center',
         justifyContent: 'center',
-        height: 60,
-        width: 60,
+        height: 58,
+        width: 58,
         borderWidth: 1,
         borderColor: theme.colors.tertiaryBorderColor,
         backgroundColor: theme.colors.secondaryBaseColor,
-        borderRadius: 30
+        borderRadius: 29
     },
     textOperator: {
         color: theme.colors.sextenaryTextColor

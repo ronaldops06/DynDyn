@@ -10,7 +10,6 @@ import {
 import { loadInternalCategory } from './category.controller';
 import {loadSynchronizationByCreationsDateAndOperation, setLastSynchronization} from "./synchronization.controller";
 import {constants} from "../constants";
-import Moment from "moment";
 import {getOperations, postOperation, putOperation, deleteOperation} from "../services/operation.api";
 import {Alert} from "react-native";
 import {existsTransactionRelationshipOperation} from "../repository/transaction.repository";
@@ -61,7 +60,7 @@ export const synchronizationAllOperation = async (): Promise<I.Response | null> 
     console.log("inicio sync operation");
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.operation);
 
-    let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
     let response = await getOperations(params);
 
     if (response && !response.isLogged)
@@ -133,7 +132,7 @@ export const alterOperation = async (operation: I.Operation): Promise<I.Response
 
     return response;
 }
-loadInternalOperationRole
+
 const populateInternalFields = (operation: I.Operation, response: I.Response) => {
     if (operation.InternalId)
         response.data.InternalId = operation.InternalId;

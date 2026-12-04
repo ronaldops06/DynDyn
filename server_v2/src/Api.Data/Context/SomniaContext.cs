@@ -5,6 +5,7 @@ using Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using Api.Domain.Enums;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Data.Context
 {
@@ -30,6 +31,12 @@ namespace Data.Context
         public DbSet<TransactionImpactEntity> TransactionImpact { get; set; }
 
         public SomniaContext(DbContextOptions<SomniaContext> options) : base(options) { }
+
+        protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+        {
+            configurationBuilder.Properties<DateTime>()
+                .HaveConversion<UtcDateTimeConverter>();
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -60,7 +67,7 @@ namespace Data.Context
                     Name = "Administrador",
                     Login = "admin@gmail.com",
                     Password = "pgadmin",
-                    DataCriacao = DateTime.Now,
+                    DataCriacao = new DateTime(2026, 11, 29, 19, 29, 15, 49, DateTimeKind.Utc).AddTicks(3599),
                     Role = String.Empty
                 },
                 new UserEntity
@@ -69,7 +76,7 @@ namespace Data.Context
                     Name = "Operação",
                     Login = "ope@gmail.com",
                     Password = "pgadmin",
-                    DataCriacao = DateTime.Now,
+                    DataCriacao = new DateTime(2026, 11, 29, 19, 29, 15, 190, DateTimeKind.Utc).AddTicks(6520),
                     Role = String.Empty
                 }
             );
@@ -82,6 +89,17 @@ namespace Data.Context
                     Type = CategoryType.Operação,
                     Status = StatusType.Ativo,
                 });*/
+        }
+
+        private sealed class UtcDateTimeConverter : ValueConverter<DateTime, DateTime>
+        {
+                public UtcDateTimeConverter() : base(
+                    value => value.Kind == DateTimeKind.Local
+                        ? value.ToUniversalTime()
+                        : DateTime.SpecifyKind(value, DateTimeKind.Utc),
+                    value => DateTime.SpecifyKind(value, DateTimeKind.Utc))
+                {
+                }
         }
     }
 }
