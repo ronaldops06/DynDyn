@@ -12,7 +12,6 @@ import {processActionPortfolio, synchronizationAllPortfolio} from "./portfolio.c
 import {processActionOperation, synchronizationAllOperation} from "./operation.controller";
 import {processActionBalance, synchronizationAllBalance} from "./balance.controller";
 import {constants} from "../constants";
-import Moment from "moment/moment";
 import {getTrashs} from "../services/trash.api";
 import * as I from "../interfaces/interfaces";
 import {deleteAllBalances} from "../repository/balance.repository";
@@ -32,13 +31,14 @@ export const loadSynchronizationByCreationsDateAndOperation = async (startCreati
     let synchronization = await selectSynchronizationByCreationsDateAndOperation(login, startCreationDate, endCreationDate, operation);
     
     if (!synchronization){
-        const executionDate = moment().utc(true);
-        executionDate.add(- 100, "y");
+        const executionDate = operation === constants.operations.transaction && !startCreationDate && !endCreationDate
+            ? new Date(Date.UTC(1900, 0, 1))
+            : moment().subtract(100, "y").toDate();
 
         synchronization = {
             InternalId: null,
             Operation: operation,
-            ExecutionDate: new Date(executionDate.format('YYYY-MM-DDTHH:mm:ss.SSS')),
+            ExecutionDate: executionDate,
             StartCreationDate: startCreationDate,
             EndCreationDate: endCreationDate
         };
@@ -51,15 +51,14 @@ export const loadSynchronizationByCreationsDateAndOperation = async (startCreati
 
 export const setLastSynchronization = async (synchronization: Synchronization): Promise<Synchronization> => {
 
-    synchronization.ExecutionDate = new Date(moment().utc(true).format('YYYY-MM-DDTHH:mm:ss.SSS'));
+    synchronization.ExecutionDate = new Date();
     return await updateSynchronization(synchronization);
 };
 
 export const loadAllTrash = async () => {
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.trash);
 
-    let dataAtual = new Date(moment().utc(true).format('YYYY-MM-DDTHH:mm:ss.SSS'));
-    let dataCorte = new Date(moment(dataAtual.setDate(dataAtual.getDate() - 29)).format('YYYY-MM-DDTHH:mm:ss.SSS'));
+    let dataCorte = moment().subtract(29, "days").toDate();
 
     //Se a última sincronização aconteceu a mais de 29 dias limpa todos os registros, assim, ao acessar cada funcionalidade, 
     // elas serão recarregadas. Isso garante a integridade dos dados, sendo que o server só guarda os registros excluídos no banco por 30 dias. 
@@ -69,11 +68,20 @@ export const loadAllTrash = async () => {
         synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.trash);
     } else {
 
-        let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+        let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
 
         let response = await getTrashs(params);
-        var trashs = response?.data ?? [];
+        if (
+            !response ||
+            !response.success ||
+            !response.isConnected ||
+            !response.isLogged ||
+            !Array.isArray(response.data)
+        ) {
+            return;
+        }
         
+        const trashs: Trash[] = response.data;
         for (const item of trashs) {
             await executeExcludeEntity(item);
         }
@@ -84,6 +92,8 @@ export const loadAllTrash = async () => {
 
 export const executeFullSynchronization = async (): Promise<I.Response> => {
     console.log('Inicio Sincronização');
+    await loadAllTrash();
+
     //Implementar tratamento de retorn em todos eles
     let response = await synchronizationAllCategory();
     if (response && !response.isLogged)
@@ -96,12 +106,8 @@ export const executeFullSynchronization = async (): Promise<I.Response> => {
     response = await synchronizationAllTotalizerRole();
     response = await synchronizationAllBalance();
     
-    //É definido um período de três meses (1 anterior e 1 depois do atual) para busca
-    let date = new Date();
-    let mountDateInicio = new Date(date.getFullYear(), date.getMonth() - 1, 5, 0, 0, 0);
-    let mountDateFim = new Date(date.getFullYear(), date.getMonth() + 2, 4, 23, 59, 59);
     const {synchronizationAllOTransaction} = await import("./transaction.controller");
-    response = await synchronizationAllOTransaction(mountDateInicio, mountDateFim);
+    response = await synchronizationAllOTransaction(null, null);
 
     console.log('Final Sincronização');
     return response ?? {} as I.Response;

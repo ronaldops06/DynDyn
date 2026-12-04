@@ -16,18 +16,21 @@ namespace Api.Service.Test.AutoMapper
             var model = new TransactionImpactModel
             {
                 Id = 2,
+                AppliedToValue = true,
                 //
             };
 
             //Model -> Entity
             var entity = Mapper.Map<TransactionImpactEntity>(model);
             Assert.Equal(entity.Id, model.Id);
+            Assert.True(entity.AppliedToValue);
             //
 
 
             //Entity -> Model
-            var transactionImpactModel = Mapper.Map<TransactionImpactEntity>(entity);
+            var transactionImpactModel = Mapper.Map<TransactionImpactModel>(entity);
             Assert.Equal(transactionImpactModel.Id, entity.Id);
+            Assert.True(transactionImpactModel.AppliedToValue);
             //
 
         }

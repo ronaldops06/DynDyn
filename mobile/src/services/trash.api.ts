@@ -13,7 +13,7 @@ export const validateResponse = (action: Action, response: I.Response) => {
     return true;
 };
 
-export const getTrashs = async (params: string) => {
+export const getTrashs = async (params: string): Promise<I.Response | null> => {
     let response = {} as I.Response;
     response = await getPaginated(`Trash?${params}`);
 

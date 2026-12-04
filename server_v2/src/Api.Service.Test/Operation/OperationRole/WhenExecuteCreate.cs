@@ -22,5 +22,25 @@ namespace Api.Service.Test.Operation.OperationRole
             var result = await service.Post(operationRoleModel);
             ApplyTest(operationRoleModel, result);
         }
+
+        [Fact(DisplayName = "Retorna o papel Geral existente para o usuário.")]
+        public async Task Retorna_Papel_Geral_Existente()
+        {
+            var operationRoleEntity = new OperationRoleEntity
+            {
+                Id = 15,
+                Name = "Geral",
+                UserId = UserModelFake.Id
+            };
+            RepositoryMock.Setup(m => m.SelectByUkAsync(UserModelFake.Id, "Geral"))
+                .ReturnsAsync(operationRoleEntity);
+            OperationRoleService service = new OperationRoleService(UserServiceMock.Object, RepositoryMock.Object, TrashServiceMock.Object, Mapper);
+
+            var result = await service.GenerateInitialByUser(UserModelFake);
+
+            Assert.Equal(operationRoleEntity.Id, result.Id);
+            Assert.Equal("Geral", result.Name);
+            RepositoryMock.Verify(m => m.InsertAsync(It.IsAny<OperationRoleEntity>()), Times.Never);
+        }
     }
 }

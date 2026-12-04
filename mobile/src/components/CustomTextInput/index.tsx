@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import {View, TextInput, Text, Animated, TouchableOpacity, KeyboardTypeOptions} from "react-native";
+import {View, TextInput, Text, Animated, TouchableOpacity, KeyboardTypeOptions, StyleProp, ViewStyle} from "react-native";
 
 import { useTheme } from '../../contexts/ThemeContext';
 import { getCustomTextInputStyle } from './styles';
@@ -17,6 +17,7 @@ interface CustomTextInputParams {
     editable?: boolean;
     autoFocus?: boolean;
     keyboardType?: KeyboardTypeOptions | undefined;
+    containerStyle?: StyleProp<ViewStyle>;
 }
 
 const CustomTextInput = (props: CustomTextInputParams) => {
@@ -96,7 +97,7 @@ const CustomTextInput = (props: CustomTextInputParams) => {
     };    
 
     return(
-        <View style={[customTextInputStyle.container, {width:width}]}>
+        <View style={[customTextInputStyle.container, props.containerStyle, {width:width}]}>
             <View style={customTextInputStyle.containerInput}>
                 <Animated.View style={[customTextInputStyle.animatedStyle, animStyle]}>
                     <Text style={customTextInputStyle.label}>{props.text}</Text>

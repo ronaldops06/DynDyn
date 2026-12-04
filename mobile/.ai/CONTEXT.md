@@ -50,6 +50,8 @@ index.js => Barrel export
 - Não deixar `console.log` em código final.
 - Usar `async/await` em services.
 - Nunca usar `map` assíncrono incorretamente (preferir `for...of`).
+- Flags booleanas armazenadas no SQLite devem usar `number` nas interfaces (`0` = falso, `1` = verdadeiro), convertendo para `boolean` na API quando o contrato remoto exigir.
+- Antes de consultar o SQLite para preencher `InternalId` de relacionamentos, reutilize entidades já carregadas em memória: associe a resposta da API à entidade de origem pelo `Id` externo. Consulte o repositório somente quando não houver referência local disponível.
 
 ## Como a IA deve responder
 

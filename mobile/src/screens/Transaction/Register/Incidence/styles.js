@@ -96,7 +96,7 @@ export const getIncidenceStyle = (theme) => StyleSheet.create({
         fontSize: 12,
         fontFamily: "Open Sans",
         fontWeight: "600",
-        color: theme.colors.primaryBaseColor,
+        color: theme.colors.quaternaryTextColor,
     },
     lineSeparetor: {
         borderTopColor: theme.colors.primaryBorderColor,
@@ -114,7 +114,7 @@ export const getIncidenceStyle = (theme) => StyleSheet.create({
         fontSize: 13,
         fontFamily: "Open Sans",
         fontWeight: "600",
-        color: theme.colors.primaryBaseColor,
+        color: theme.colors.quaternaryTextColor,
         textDecorationLine: "underline",
     },
 

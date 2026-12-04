@@ -11,9 +11,13 @@ export async function initBackgroundFetch() {
             enableHeadless: true,     // permite rodar sem interface
         },
         async (taskId) => {
-            console.log('[BackgroundFetch] Rodando sincronização:', taskId);
-            await loadAllTrash();
-            BackgroundFetch.finish(taskId);
+            try {
+                await loadAllTrash();
+            } catch (error) {
+                await log('[BackgroundFetch] Erro ao sincronizar exclusões:', error);
+            } finally {
+                BackgroundFetch.finish(taskId);
+            }
         },
         (error) => log('[BackgroundFetch] Erro:', error)
     );

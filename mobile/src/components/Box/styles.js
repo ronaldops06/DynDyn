@@ -26,12 +26,16 @@ export const getBoxStyle = (theme) => StyleSheet.create({
         flex: 1,
         paddingRight: 4,
     },
+    areaTitle: {
+        flexDirection: "row",
+        marginBottom: 2,
+    },
     title: {
         color: theme.colors.primaryTextColor,
         fontFamily: "Open Sans",
         fontSize: 18,
         fontWeight: "700",
-        marginBottom: 2,
+        marginLeft: 8
     },
     description: {
         color: theme.colors.secondaryTextColor,

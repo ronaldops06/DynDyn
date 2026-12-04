@@ -20,6 +20,9 @@ export const getTransactionCreateStyle = (theme) => StyleSheet.create({
         flexDirection: "row",
         justifyContent: "center",
     },
+    areaBox: {
+      marginTop: 12
+    },
     buttonMinus: {
         width: 35,
         height: 35,
@@ -35,7 +38,7 @@ export const getTransactionCreateStyle = (theme) => StyleSheet.create({
     },
     inputValue: {
         marginTop: -20,
-        fontSize: 24,
+        fontSize: 28,
         fontFamily: "Open Sans",
         alignSelf: "center"
     },
@@ -74,6 +77,21 @@ export const getTransactionCreateStyle = (theme) => StyleSheet.create({
         justifyContent: "space-between",
         alignItems: "center",
         width: "100%"
+    },
+    informationField: {
+        marginTop: 0
+    },
+    informationCategoryField: {
+        marginTop: -10
+    },
+    informationSelectField: {
+        marginTop: 10
+    },
+    informationNoteField: {
+        marginTop: 18
+    },
+    informationAction: {
+        marginTop: 10
     },
     button: {
         alignItems: "center",
@@ -118,9 +136,6 @@ export const getTransactionCreateStyle = (theme) => StyleSheet.create({
         justifyContent: "space-between",
         marginTop: 10,
         marginHorizontal: 20
-    },
-    areaButtonAdd: {
-        marginTop: 15  
     },
     areaChecks: {
         marginTop: 15,

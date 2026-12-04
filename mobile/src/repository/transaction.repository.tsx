@@ -4,6 +4,7 @@ import {constants} from "../constants";
 import {TypesTransaction} from '../enums/enums';
 import {
     DashboardItem,
+    DashboardMonthlyTransaction,
     Operation,
     Portfolio,
     PortfolioAttribute,
@@ -53,9 +54,10 @@ export const createTableTransaction = async () => {
             value                         NUMBER,
             transaction_id                NUMBER NOT NULL,
             portfolio_id                  NUMBER NOT NULL,
-            portfolio_attribute_id        NUMBER NOT NULL,
+            portfolio_attribute_id        NUMBER,
             impact_type                   NUMBER,
             operation_type                NUMBER,
+            applied_to_value              INTEGER NOT NULL DEFAULT 0,
             data_criacao                  TEXT,
             data_alteracao                TEXT,
             reference                     TEXT,
@@ -64,6 +66,65 @@ export const createTableTransaction = async () => {
             FOREIGN KEY (portfolio_attribute_id) REFERENCES portfolio_attribute (internal_id) ON DELETE CASCADE
         );
     `);
+
+    const [impactColumns] = await db.executeSql('PRAGMA table_info(transaction_impact)');
+    let hasAppliedToValue = false;
+    for (let index = 0; index < impactColumns.rows.length; index++) {
+        if (impactColumns.rows.item(index).name === 'applied_to_value') {
+            hasAppliedToValue = true;
+            break;
+        }
+    }
+
+    if (!hasAppliedToValue) {
+        await db.executeSql(
+            'ALTER TABLE transaction_impact ADD COLUMN applied_to_value INTEGER NOT NULL DEFAULT 0'
+        );
+    }
+
+    const [columns] = await db.executeSql('PRAGMA table_info(transaction_impact)');
+    let portfolioAttributeRequired = false;
+    for (let index = 0; index < columns.rows.length; index++) {
+        const column = columns.rows.item(index);
+        if (column.name === 'portfolio_attribute_id') {
+            portfolioAttributeRequired = column.notnull === 1;
+            break;
+        }
+    }
+
+    if (portfolioAttributeRequired) {
+        await db.executeSql('DROP TABLE IF EXISTS transaction_impact_new');
+        await db.executeSql(`
+            CREATE TABLE transaction_impact_new
+            (
+                internal_id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+                id                            NUMBER,
+                value                         NUMBER,
+                transaction_id                NUMBER NOT NULL,
+                portfolio_id                  NUMBER NOT NULL,
+                portfolio_attribute_id        NUMBER,
+                impact_type                   NUMBER,
+                operation_type                NUMBER,
+                applied_to_value              INTEGER NOT NULL DEFAULT 0,
+                data_criacao                  TEXT,
+                data_alteracao                TEXT,
+                reference                     TEXT,
+                FOREIGN KEY (transaction_id) REFERENCES transactions (internal_id) ON DELETE CASCADE,
+                FOREIGN KEY (portfolio_id) REFERENCES portfolios (internal_id) ON DELETE CASCADE,
+                FOREIGN KEY (portfolio_attribute_id) REFERENCES portfolio_attribute (internal_id) ON DELETE CASCADE
+            );
+        `);
+        await db.executeSql(`
+            INSERT INTO transaction_impact_new
+                (internal_id, id, value, transaction_id, portfolio_id, portfolio_attribute_id,
+                 impact_type, operation_type, applied_to_value, data_criacao, data_alteracao, reference)
+            SELECT internal_id, id, value, transaction_id, portfolio_id, portfolio_attribute_id,
+                   impact_type, operation_type, applied_to_value, data_criacao, data_alteracao, reference
+            FROM transaction_impact;
+        `);
+        await db.executeSql('DROP TABLE transaction_impact');
+        await db.executeSql('ALTER TABLE transaction_impact_new RENAME TO transaction_impact');
+    }
 
     await db.executeSql(`CREATE INDEX IF NOT EXISTS idx_transaction_impact_id ON transaction_impact (id);`);
     await db.executeSql(`CREATE INDEX IF NOT EXISTS idx_transaction_impact_reference ON transaction_impact (reference);`);
@@ -500,8 +561,10 @@ export const selectTransactionImpactsByTransactionInternalId = async (
                 portfolios.set(item.portfolio_id, portfolio);
             }
 
-            const portfolioAttribute = portfolio.Attributes?.find(attribute => attribute.InternalId === item.portfolio_attribute_id);
-            if (!portfolioAttribute) {
+            const portfolioAttribute = item.portfolio_attribute_id == null
+                ? null
+                : portfolio.Attributes?.find(attribute => attribute.InternalId === item.portfolio_attribute_id) ?? null;
+            if (item.portfolio_attribute_id != null && !portfolioAttribute) {
                 throw new Error(`Portfolio attribute ${item.portfolio_attribute_id} referenced by transaction impact was not found.`);
             }
 
@@ -518,18 +581,20 @@ const insertTransactionImpact = async (
     impact: TransactionImpact,
     db: SQLite.SQLiteDatabase
 ) => {
+    const portfolioInternalId = await resolveImpactPortfolioInternalId(userLogin, impact, db);
     const result = await db.executeSql(
         'INSERT INTO transaction_impact' +
-        ' (id, value, transaction_id, portfolio_id, portfolio_attribute_id, impact_type, operation_type, data_criacao, data_alteracao, reference)' +
-        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        ' (id, value, transaction_id, portfolio_id, portfolio_attribute_id, impact_type, operation_type, applied_to_value, data_criacao, data_alteracao, reference)' +
+        ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
             impact.Id,
             impact.Value,
             transactionInternalId,
-            impact.Portfolio.InternalId,
-            impact.PortfolioAttribute.InternalId,
+            portfolioInternalId,
+            impact.PortfolioAttribute?.InternalId ?? null,
             impact.ImpactType,
             impact.OperationType,
+            impact.AppliedToValue === 1 ? 1 : 0,
             impact.DataCriacao,
             impact.DataAlteracao,
             userLogin
@@ -545,6 +610,7 @@ const updateTransactionImpact = async (
     impact: TransactionImpact,
     db: SQLite.SQLiteDatabase
 ) => {
+    const portfolioInternalId = await resolveImpactPortfolioInternalId(userLogin, impact, db);
     await db.executeSql(
         'UPDATE transaction_impact' +
         ' SET id = ?' +
@@ -553,6 +619,7 @@ const updateTransactionImpact = async (
         '   , portfolio_attribute_id = ?' +
         '   , impact_type = ?' +
         '   , operation_type = ?' +
+        '   , applied_to_value = ?' +
         '   , data_criacao = ?' +
         '   , data_alteracao = ?' +
         ' WHERE reference = ?' +
@@ -561,10 +628,11 @@ const updateTransactionImpact = async (
         [
             impact.Id,
             impact.Value,
-            impact.Portfolio.InternalId,
-            impact.PortfolioAttribute.InternalId,
+            portfolioInternalId,
+            impact.PortfolioAttribute?.InternalId ?? null,
             impact.ImpactType,
             impact.OperationType,
+            impact.AppliedToValue === 1 ? 1 : 0,
             impact.DataCriacao,
             impact.DataAlteracao,
             userLogin,
@@ -572,6 +640,32 @@ const updateTransactionImpact = async (
             impact.InternalId
         ]
     );
+};
+
+const resolveImpactPortfolioInternalId = async (
+    userLogin: string,
+    impact: TransactionImpact,
+    db: SQLite.SQLiteDatabase
+): Promise<number> => {
+    if (!impact.Portfolio || !impact.Portfolio.Id) {
+        throw new Error(`Transaction impact ${impact.Id} does not include a valid portfolio.`);
+    }
+
+    if (impact.Portfolio.InternalId) {
+        return impact.Portfolio.InternalId;
+    }
+
+    const result = await db.executeSql(
+        'SELECT internal_id FROM portfolios WHERE reference = ? AND id = ?',
+        [userLogin, impact.Portfolio.Id]
+    );
+    if (!result[0]?.rows.length) {
+        throw new Error(`Portfolio ${impact.Portfolio.Id} for transaction impact ${impact.Id} was not found locally.`);
+    }
+
+    const portfolioInternalId = result[0].rows.item(0).internal_id;
+    impact.Portfolio.InternalId = portfolioInternalId;
+    return portfolioInternalId;
 };
 
 const deleteTransactionImpact = async (
@@ -603,7 +697,7 @@ const populateTransactionImpacts = async (transaction: Transaction, userLogin: s
 const formatResultTransactionImpact = (
     item: any,
     portfolio: Portfolio,
-    portfolioAttribute: PortfolioAttribute
+    portfolioAttribute: PortfolioAttribute | null
 ): TransactionImpact => ({
     InternalId: item.internal_id,
     Id: item.id,
@@ -612,6 +706,7 @@ const formatResultTransactionImpact = (
     PortfolioAttribute: portfolioAttribute,
     ImpactType: item.impact_type,
     OperationType: item.operation_type,
+    AppliedToValue: Number(item.applied_to_value),
     DataCriacao: item.data_criacao,
     DataAlteracao: item.data_alteracao
 });
@@ -648,6 +743,53 @@ export const selectDashboardTransactionGroupByMonthAndCategory = async (userLogi
     });
     
     return dashboardItens;
+}
+
+export const selectDashboardTransactionsByMonth = async (
+    userLogin: string,
+    dateInicio: Date,
+    dateFim: Date
+): Promise<DashboardMonthlyTransaction[]> => {
+    const db = await openDatabase();
+    const revenueType = constants.operationType.revenue.Id;
+    const expenseType = constants.operationType.expense.Id;
+
+    const results = await db.executeSql(
+        'SELECT strftime(\'%Y-%m\', trn.data_criacao) AS label' +
+        '     , ROUND(SUM(CASE WHEN ope.type = ? THEN trn.value ELSE 0 END), 2) AS revenue' +
+        '     , ROUND(SUM(CASE WHEN ope.type = ? THEN trn.value ELSE 0 END), 2) AS expense' +
+        '  FROM transactions trn' +
+        ' INNER JOIN operations ope ON ope.internal_id = trn.operation_id' +
+        ' WHERE trn.reference = ?' +
+        '   AND trn.data_criacao BETWEEN ? AND ?' +
+        '   AND ope.salary = 0' +
+        '   AND ope.type IN (?, ?)' +
+        ' GROUP BY strftime(\'%Y-%m\', trn.data_criacao)' +
+        ' ORDER BY label',
+        [
+            revenueType,
+            expenseType,
+            userLogin,
+            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'),
+            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            revenueType,
+            expenseType
+        ]
+    );
+
+    const dashboardItems: DashboardMonthlyTransaction[] = [];
+    for (const result of results) {
+        for (let i = 0; i < result.rows.length; i++) {
+            const row = result.rows.item(i);
+            dashboardItems.push({
+                Label: row.label,
+                Revenue: Number(row.revenue),
+                Expense: Number(row.expense)
+            });
+        }
+    }
+
+    return dashboardItems;
 }
 
 export const existsTransactionRelationshipOperation = async (userLogin: string, operationInternalId: number): Promise<boolean> => {

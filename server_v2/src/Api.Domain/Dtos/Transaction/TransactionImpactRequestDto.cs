@@ -17,7 +17,6 @@ namespace Api.Domain.Dtos.Transaction
         /// <summary>
         /// Atributo do portfólio impactado.
         /// </summary>
-        [Required(ErrorMessage = "{0} é um campo obrigatório")]
         public PortfolioAttributeRequestDto PortfolioAttribute { get; set; }
 
         /// <summary>
@@ -37,5 +36,10 @@ namespace Api.Domain.Dtos.Transaction
         /// </summary>
         [Required(ErrorMessage = "{0} é um campo obrigatório")]
         public double Value { get; set; }
+
+        /// <summary>
+        /// Indica se o impacto é aplicado ao saldo do portfólio.
+        /// </summary>
+        public bool AppliedToValue { get; set; }
     }
 }

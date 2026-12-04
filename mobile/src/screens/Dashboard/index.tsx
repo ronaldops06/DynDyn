@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {SafeAreaView, ScrollView, Text, TouchableOpacity, View} from 'react-native';
+import {Alert, SafeAreaView, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import Help from "../../components/Help";
 import BottomModal from "../../components/BottomModal";
 import {useFocusEffect} from "@react-navigation/native";
@@ -11,9 +11,13 @@ import * as I from "../../interfaces/interfaces"
 import {constants} from "../../constants";
 
 import {loadDashboardBalanceGroupByMonth} from '../../controller/balance.controller'
-import {loadDashboardTransactionFromCategory} from "../../controller/transaction.controller";
+import {
+    loadDashboardTransactionFromCategory,
+    loadDashboardTransactionsByMonth
+} from "../../controller/transaction.controller";
 import WidgetLine from "./WidgetLine";
 import WidgetBar from "./WidgetBar";
+import WidgetMonthlyTransactions from "./WidgetMonthlyTransactions";
 
 import {useTheme} from "../../contexts/ThemeContext";
 import {getStyle} from "../../styles/styles";
@@ -32,6 +36,14 @@ const Dashboard = ({navigation, route}) => {
     const [dateCategoryExpense, setDateCategoryExpense] = useState<Date>(null);
     const [initialDateBalance, setInitialDateBalance] = useState<Date>(null);
     const [endDateSaldo, setEndDateSaldo] = useState<Date>(null);
+    const [transactionPeriod, setTransactionPeriod] = useState(() => {
+        const currentMonth = new Date();
+        return {
+            start: new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 5, 1),
+            end: new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1)
+        };
+    });
+    const [monthlyTransactions, setMonthlyTransactions] = useState<I.DashboardMonthlyTransaction[]>([]);
 
     useFocusEffect(
         React.useCallback(() => {
@@ -42,6 +54,25 @@ const Dashboard = ({navigation, route}) => {
             fetchData();
         }, [])
     );
+
+    React.useEffect(() => {
+        const currentMonth = new Date();
+        const start = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 5, 1);
+        const end = new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1);
+
+        const fetchTransactions = async () => {
+            try {
+                setMonthlyTransactions(await loadDashboardTransactionsByMonth(start, end));
+            } catch (error) {
+                Alert.alert(
+                    "Erro!",
+                    error instanceof Error ? error.message : "Não foi possível carregar o gráfico mensal."
+                );
+            }
+        };
+
+        fetchTransactions();
+    }, []);
 
     const handleBackClick = () => {
         navigation.goBack();
@@ -101,6 +132,52 @@ const Dashboard = ({navigation, route}) => {
         let responseTransactions = await loadDashboardTransactionFromCategory(mountDateInicio, mountDateFim, constants.operationType.expense.Id);
         setValueCategoryExpense(responseTransactions);
     }
+
+    const onMonthTransactionPeriodStart = (month: number) => {
+        setTransactionPeriod(current => ({
+            ...current,
+            start: new Date(current.start.getFullYear(), month, 1)
+        }));
+    }
+
+    const onYearTransactionPeriodStart = (year: number) => {
+        setTransactionPeriod(current => ({
+            ...current,
+            start: new Date(year, current.start.getMonth(), 1)
+        }));
+    }
+
+    const onMonthTransactionPeriodEnd = (month: number) => {
+        setTransactionPeriod(current => ({
+            ...current,
+            end: new Date(current.end.getFullYear(), month, 1)
+        }));
+    }
+
+    const onYearTransactionPeriodEnd = (year: number) => {
+        setTransactionPeriod(current => ({
+            ...current,
+            end: new Date(year, current.end.getMonth(), 1)
+        }));
+    }
+
+    const handleApplyTransactionPeriod = async () => {
+        if (transactionPeriod.start > transactionPeriod.end) {
+            Alert.alert("Atenção!", "O mês inicial deve ser anterior ou igual ao mês final.");
+            return;
+        }
+
+        try {
+            setMonthlyTransactions(
+                await loadDashboardTransactionsByMonth(transactionPeriod.start, transactionPeriod.end)
+            );
+        } catch (error) {
+            Alert.alert(
+                "Erro!",
+                error instanceof Error ? error.message : "Não foi possível carregar o gráfico mensal."
+            );
+        }
+    }
             
     return (
         <SafeAreaView style={[style.container, style.containerCadastro]}>
@@ -147,6 +224,29 @@ const Dashboard = ({navigation, route}) => {
                             />
                         }
                         onCloseFilters={handleApplyFilterCategoryExpense}
+                    />
+                    <WidgetMonthlyTransactions
+                        description="Receitas e despesas por mês"
+                        data={monthlyTransactions}
+                        renderFilters={
+                            <>
+                                <MonthYearSelector
+                                    text="Mês inicial"
+                                    month={transactionPeriod.start.getMonth()}
+                                    year={transactionPeriod.start.getFullYear()}
+                                    onMonthChange={onMonthTransactionPeriodStart}
+                                    onYearChange={onYearTransactionPeriodStart}
+                                />
+                                <MonthYearSelector
+                                    text="Mês final"
+                                    month={transactionPeriod.end.getMonth()}
+                                    year={transactionPeriod.end.getFullYear()}
+                                    onMonthChange={onMonthTransactionPeriodEnd}
+                                    onYearChange={onYearTransactionPeriodEnd}
+                                />
+                            </>
+                        }
+                        onCloseFilters={handleApplyTransactionPeriod}
                     />
 
                 </View>

@@ -43,15 +43,15 @@ public class DeviceCrudComplete : IClassFixture<DbTest>
             };
             
             Func<Task> act = () => _repositorio.InsertAsync(deviceEntity);
-            var exception = Assert.ThrowsAsync<Exception>(act);
-            Assert.Equal("Inner Exception: SQLite Error 19: 'FOREIGN KEY constraint failed'.", exception.Result.Message);
+            var exception = await Assert.ThrowsAsync<Exception>(act);
+            Assert.Equal("Inner Exception: SQLite Error 19: 'FOREIGN KEY constraint failed'.", exception.Message);
 
             deviceEntity.UserId = userCreated.Id;
             deviceEntity.User = userCreated;
             deviceEntity.PhisicalDeviceId = null;
             act = () => _repositorio.InsertAsync(deviceEntity);
-            exception = Assert.ThrowsAsync<Exception>(act);
-            Assert.Equal("Inner Exception: SQLite Error 19: 'NOT NULL constraint failed: Device.PhisicalDeviceId'.", exception.Result.Message);
+            exception = await Assert.ThrowsAsync<Exception>(act);
+            Assert.Equal("Inner Exception: SQLite Error 19: 'NOT NULL constraint failed: Device.PhisicalDeviceId'.", exception.Message);
         }
     }
 

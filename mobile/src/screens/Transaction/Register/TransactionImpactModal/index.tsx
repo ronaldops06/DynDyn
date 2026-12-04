@@ -3,12 +3,13 @@ import {ActivityIndicator, Alert, ScrollView, Text, View} from "react-native";
 import CurrencyInput from "react-native-currency-input";
 import BottomModal from "../../../../components/BottomModal";
 import Button from "../../../../components/Button";
+import CheckBox from "../../../../components/CheckBox";
 import Select from "../../../../components/Select";
 import {SelectItemRow} from "../../../../components/Select/SelectItem";
 
 import * as I from "../../../../interfaces/interfaces";
 import {constants} from "../../../../constants";
-import {loadAllPortfolioInternalExcludingInternalIds} from "../../../../controller/portfolio.controller";
+import {loadAllPortfolio} from "../../../../controller/portfolio.controller";
 import {getDate} from "../../../../utils";
 
 import {useTheme} from "../../../../contexts/ThemeContext";
@@ -23,6 +24,7 @@ interface TransactionImpactModalProps {
     isEditing: boolean;
     impactType: number;
     impacts: I.TransactionImpact[];
+    transactionValue: number;
     operationType?: number | null;
 }
 
@@ -34,8 +36,9 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
     const [loading, setLoading] = useState(false);
     const [portfolios, setPortfolios] = useState<I.Portfolio[]>([]);
     const [portfolioId, setPortfolioId] = useState(0);
-    const [portfolioAttributeInternalId, setPortfolioAttributeInternalId] = useState(0);
-    const [operationType, setOperationType] = useState(constants.transactionImpactOperationType.addition.Id);
+    const [portfolioAttributeId, setPortfolioAttributeId] = useState(0);
+    const [operationType, setOperationType] = useState<number>(constants.transactionImpactOperationType.addition.Id);
+    const [appliedToValue, setAppliedToValue] = useState(false);
     const [value, setValue] = useState(0);
 
     useEffect(() => {
@@ -49,8 +52,7 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
     const loadPortfolios = async () => {
         setLoading(true);
         try {
-            const excludedInternalIds = props.impacts.map(item => item.Portfolio.InternalId);
-            const response = await loadAllPortfolioInternalExcludingInternalIds(null, excludedInternalIds, null);
+            const response = await loadAllPortfolio(null, null, null);
             setPortfolios(response.data ?? []);
         } catch (error) {
             Alert.alert(
@@ -66,7 +68,11 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
         if (!props.isEditing || !props.transactionImpact) return;
 
         setPortfolioId(props.transactionImpact.Portfolio.Id);
-        setPortfolioAttributeInternalId(props.transactionImpact.PortfolioAttribute.InternalId);
+        const isAppliedToValue = props.transactionImpact.AppliedToValue === 1;
+        setAppliedToValue(isAppliedToValue);
+        setPortfolioAttributeId(isAppliedToValue
+            ? 0
+            : props.transactionImpact.PortfolioAttribute?.Id ?? 0);
         setOperationType(props.transactionImpact.OperationType);
         setValue(props.transactionImpact.Value);
     };
@@ -76,24 +82,41 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
         return (portfolio?.Attributes ?? []).filter(item =>
             (item.Status === constants.status.active.Id &&
                 item.Attribute.DataType === constants.attributeDataType.number.Id) ||
-            item.InternalId === props.transactionImpact?.PortfolioAttribute.InternalId
+            item.Id === props.transactionImpact?.PortfolioAttribute?.Id
         );
     };
 
     const handlePortfolioChange = (id: number) => {
         setPortfolioId(id);
-        setPortfolioAttributeInternalId(0);
+        setPortfolioAttributeId(0);
     };
 
-    const handleApply = () => {
+    const handleAppliedToValueChange = (value: boolean) => {
+        setAppliedToValue(value);
+        if (value) {
+            setPortfolioAttributeId(0);
+        }
+    };
+
+    const handleApply = async () => {
         const portfolio = portfolios.find(item => item.Id === portfolioId);
         const portfolioAttribute = getPortfolioAttributes().find(
-            item => item.InternalId === portfolioAttributeInternalId
+            item => item.Id === portfolioAttributeId
         );
 
         if (props.impactType === constants.transactionImpactType.incidence.Id) {
-            if (!portfolio || !portfolioAttribute) {
-                Alert.alert("Atenção!", "Selecione um patrimônio e um campo.");
+            if (!portfolio || (!appliedToValue && !portfolioAttribute)) {
+                Alert.alert(
+                    "Atenção!",
+                    appliedToValue ? "Selecione um patrimônio." : "Selecione um patrimônio e um campo."
+                );
+                return;
+            }
+
+            const portfolioAlreadyInformed = !props.isEditing &&
+                props.impacts.some(item => item.Portfolio.InternalId === portfolio.InternalId);
+            if (portfolioAlreadyInformed) {
+                Alert.alert("Atenção!", "Este patrimônio já foi informado.");
                 return;
             }
         }
@@ -103,6 +126,22 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
             return;
         }
 
+        if (props.impactType === constants.transactionImpactType.incidence.Id) {
+            const currentImpactsTotal = props.impacts
+                .filter(item => !props.isEditing || item !== props.transactionImpact)
+                .reduce((total, item) => total + item.Value, 0);
+            const totalInCents = Math.round((currentImpactsTotal + value) * 100);
+            const transactionValueInCents = Math.round(props.transactionValue * 100);
+
+            if (totalInCents > transactionValueInCents) {
+                Alert.alert(
+                    "Atenção!",
+                    "A soma dos impactos não pode ser maior que o valor da transação."
+                );
+                return;
+            }
+        }
+
         const now = getDate();
         props.addTransactionImpact({
             ...props.transactionImpact,
@@ -110,17 +149,19 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
             Id: props.transactionImpact?.Id ?? 0,
             Value: value,
             Portfolio: portfolio,
-            PortfolioAttribute: portfolioAttribute,
+            PortfolioAttribute: portfolioAttribute ?? null,
             ImpactType: props.impactType,
-            OperationType: props.operationType.Id ?? operationType
+            OperationType: props.operationType ?? operationType,
+            AppliedToValue: appliedToValue ? 1 : 0
         });
         props.setShow(false);
     };
 
     const clearEditing = () => {
         setPortfolioId(0);
-        setPortfolioAttributeInternalId(0);
+        setPortfolioAttributeId(0);
         setOperationType(constants.transactionImpactOperationType.addition.Id);
+        setAppliedToValue(false);
         setValue(0);
     };
 
@@ -128,8 +169,9 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
         constants.transactionImpactOperationType.addition,
         constants.transactionImpactOperationType.subtraction,
     ];
+
     const portfolioAttributes: SelectItemRow[] = getPortfolioAttributes().map(item => ({
-        Id: item.InternalId,
+        Id: item.Id,
         Name: item.Attribute.Name,
     }));
 
@@ -151,11 +193,19 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
                         {props.impactType === constants.transactionImpactType.incidence.Id &&
                             <>
                                 <View style={styleCadastro.areaField}>
+                                    <CheckBox
+                                        label="Aplicar ao saldo"
+                                        value={appliedToValue}
+                                        onValueChange={handleAppliedToValueChange}
+                                    />
+                                </View>
+                                <View style={styleCadastro.areaField}>
                                     <Select
                                         label="Campo"
-                                        value={portfolioAttributeInternalId}
-                                        setValue={setPortfolioAttributeInternalId}
+                                        value={portfolioAttributeId}
+                                        setValue={setPortfolioAttributeId}
                                         data={portfolioAttributes}
+                                        disabled={appliedToValue}
                                     />
                                 </View>
                                 <View style={styleCadastro.areaField}>

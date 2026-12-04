@@ -31,5 +31,10 @@ namespace Api.Domain.Dtos.Transaction
         /// Valor do impacto.
         /// </summary>
         public double Value { get; set; }
+
+        /// <summary>
+        /// Indica se o impacto é aplicado ao saldo do portfólio.
+        /// </summary>
+        public bool AppliedToValue { get; set; }
     }
 }

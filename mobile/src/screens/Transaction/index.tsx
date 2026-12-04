@@ -71,14 +71,15 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
     );
 
     const appendTransactions = (data: I.TransactionView[]) => {
-        console.log(data);
-        if (data.length > 0)
+        if (data.length > 0) {
             setTransactions(prevTransactions => [...prevTransactions, ...data]);
+        }
     };
 
     const loadTransactions = async (page: number, loadTotals: boolean = true) => {
-        if (!isLoadInternal && isSynchronizingTransactions.current)
+        if (!isLoadInternal && isSynchronizingTransactions.current) {
             return;
+        }
 
         setLoading(true);
 
@@ -103,7 +104,8 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
                 }
 
                 setTotalPages(responseTransactions?.totalPages ?? 1);
-                appendTransactions(responseTransactions?.data ?? []);
+                const data = responseTransactions?.data ?? [];
+                appendTransactions(data);
 
                 /*if (loadTotals) {
                     calculeTotals(transactions);
@@ -227,8 +229,9 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
     
     const calculeTotals = async (): Promise<void> => {
 
-        if (isSelectionMode)
+        if (isSelectionMode) {
             return;
+        }
 
         let responseTotalsRev = await generateTotalsTransactions(filteredTransactions, constants.totalizerCode.transactionRevenue.Id);
         let responseTotalsExp = await generateTotalsTransactions(filteredTransactions, constants.totalizerCode.transactionExpense.Id);

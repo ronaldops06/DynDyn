@@ -15,6 +15,7 @@ namespace Api.Service.Test.Transaction
         
         protected Mock<ITrashService> TrashServiceMock = new Mock<ITrashService>();
         protected Mock<IOperationService> OperationServiceMock = new Mock<IOperationService>();
+        protected Mock<IOperationRoleService> OperationRoleServiceMock = new Mock<IOperationRoleService>();
         protected Mock<ITransactionRepository> RepositoryMock = new Mock<ITransactionRepository>();
         protected List<TransactionModel> listTransactionModel = new List<TransactionModel>();
         protected List<TransactionModel> listTransactionModelResult = new List<TransactionModel>();

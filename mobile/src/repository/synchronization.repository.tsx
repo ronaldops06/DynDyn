@@ -1,4 +1,3 @@
-import Moment from 'moment';
 import { Synchronization } from "../interfaces/interfaces";
 import { openDatabase } from "./database";
 
@@ -117,6 +116,8 @@ const getQuery = (startCreationDate: Date | null, endCreationDate: Date | null):
             
     if(endCreationDate)
         query += '   AND end_creation_date = ?';
+
+    query += ' ORDER BY internal_id DESC LIMIT 1';
     
     return query;
 } 
@@ -127,10 +128,10 @@ const getParams = (userLogin: string, startCreationDate: Date | null, endCreatio
     params.push(operation);
     
     if (startCreationDate)
-        params.push(Moment(startCreationDate, 'YYYY-MM-DD').format());
+        params.push(startCreationDate.toString());
 
     if(endCreationDate)
-        params.push(Moment(endCreationDate, 'YYYY-MM-DD').format());
+        params.push(endCreationDate.toString());
     
     return params;
 }

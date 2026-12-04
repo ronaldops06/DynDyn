@@ -18,20 +18,34 @@ const getToken = async (): Promise<string> => {
 }
 
 const formatErrors = (error: any): string => {
-    if (error?.response?.data?.errors?.Value) {
-        return error?.response?.data?.errors?.Value.join();
-    } else if (error?.response?.data?.errors) {
-        return Object.entries(error?.response?.data?.errors)
-            .map(([field, messages]) => `${field}: ${messages.join('; ')}`)
+    const responseData = error?.response?.data;
+
+    if (Array.isArray(responseData?.errors?.Value) && responseData.errors.Value.length)
+        return responseData.errors.Value.join('; ');
+
+    if (responseData?.errors) {
+        const messages = Object.entries(responseData.errors)
+            .map(([field, messages]) => `${field}: ${Array.isArray(messages) ? messages.join('; ') : String(messages)}`)
             .join(". ");
-    } else if (error?.response?.data) {
-        return error?.response?.data;
-    } else if (error.response) {
-        return `Erro ao realizar a comunicação com o servidor. Status: ${error.response.status}`;
-    } else if (error.request) {
-        return 'O servidor está indisponível no momento, tente novamente mais tarde.'
+        if (messages.trim())
+            return messages;
     }
-    
+
+    if (typeof responseData === 'string' && responseData.trim())
+        return responseData;
+
+    if (responseData && typeof responseData === 'object') {
+        const message = responseData.message ?? responseData.detail ?? responseData.title;
+        if (typeof message === 'string' && message.trim())
+            return message;
+    }
+
+    if (error?.response)
+        return `Erro ao realizar a comunicação com o servidor. Status: ${error.response.status}`;
+
+    if (error?.request)
+        return 'O servidor está indisponível no momento, tente novamente mais tarde.';
+
     return "Erro não identificado ao realizar a comunicação com o servidor.";
 }
 

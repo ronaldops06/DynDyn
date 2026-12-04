@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Api.Domain.Entities;
@@ -20,15 +21,18 @@ namespace Api.Service.Services
     {
         private ITransactionRepository _repository;
         private IOperationService _operationService;
+        private IOperationRoleService _operationRoleService;
 
         public TransactionService(IUserService userService,
             ITransactionRepository repository,
             IOperationService operationService,
+            IOperationRoleService operationRoleService,
             ITrashService trashService,
             IMapper mapper) : base(trashService, userService, mapper)
         {
             _repository = repository;
             _operationService = operationService;
+            _operationRoleService = operationRoleService;
         }
 
         public async Task<TransactionModel> GetById(int id)
@@ -279,6 +283,13 @@ namespace Api.Service.Services
             }
             else
             {
+                var generalOperationRole = await _operationRoleService.GenerateInitialByUser(transactionModel.User);
+                var operationRoles = transactionModel.Operation.OperationRoles?
+                    .Where(role => role.Id != generalOperationRole.Id && role.Name != generalOperationRole.Name)
+                    .ToList() ?? new List<OperationRoleModel>();
+                operationRoles.Add(generalOperationRole);
+                transactionModel.Operation.OperationRoles = operationRoles;
+
                 operacaoAux = await _operationService.Post(transactionModel.Operation);
                 transactionModel.OperationId = operacaoAux.Id;
                 operacaoAux.User = null;

@@ -35,6 +35,7 @@ import {useTheme} from '../../../contexts/ThemeContext';
 import {getStyleCadastro} from '../../../styles/styles.cadastro';
 import {getTransactionCreateStyle} from './styles';
 import {CustomAlert} from "../../../components/CustomAlert";
+import Box from "../../../components/Box";
 
 const TransactionCreate = ({navigation, route}: { navigation: any, route: any }) => {
     const {theme} = useTheme();
@@ -75,6 +76,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
     const [isPaindInstallments, setIsPaindInstallments] = useState<boolean>(false);
     const [installment, setInstallment] = useState(1);
     const [valueTimes, setValueTimes] = useState(1);
+    const [incidences, setIncidences] = useState<I.TransactionImpact[]>(null);
     const [showModal, setShowModal] = useState(false);
     const [showCalculator, setShowCalculator] = useState(false);
 
@@ -92,6 +94,9 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
 
                     setValuePortfolio(route.params?.referenceId);
                 }
+            }
+            if (route.params?.incidences) {
+                setIncidences(route.params?.incidences);
             }
         }, [route.params?.actionNavigation])
     );
@@ -151,6 +156,8 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
             setValuePortfolio(data.Portfolio.Id);
             if (data.DestinationPortfolio)
                 setValueDestPortfolio(data.DestinationPortfolio.Id);
+            if (data.Impacts)
+                setIncidences(data.Impacts);
         } catch {
             Alert.alert("Atenção!", "Não foi possível carregar a transação.");
             navigation.goBack();
@@ -332,10 +339,12 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         transactionData.DataCriacao = toLocalDate(`${valueDate} ${valueTime}`);
         transactionData.Value = valueValue;
         transactionData.Portfolio = portfolios.find(x => x.Id === valuePortfolio);
+        transactionData.Impacts = incidences;
 
-        navigation.navigate("Transaction", {
-            screen: 'TransactionIncidence',
-            params: {isEditing: true, data: transactionData, sourceScreen: 'TransactionCreate'}
+        navigation.navigate("TransactionIncidence", {
+            isEditing: true,
+            data: transactionData,
+            sourceScreen: 'TransactionCreate'
         });
     }
 
@@ -350,6 +359,11 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         setIsEditing(false);
         setTransactionId(0);
         setTransactionInternalId(0);
+
+        const currentDate = new Date();
+        setValueDate(Moment(currentDate).local().format('DD/MM/YYYY'));
+        setValueTime(Moment(currentDate).local().format('HH:mm:ss'));
+        
         Alert.alert("Atenção!", "Você gerou uma cópia da transação.");
     }
 
@@ -379,7 +393,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         operationDTO.Recurrent = isRecurrent ?? false;
         operationDTO.Salary = false;
         operationDTO.Status = 1;
-
+        
         let transactionDTO = {} as I.Transaction;
         transactionDTO.Id = transactionId;
         transactionDTO.InternalId = transactionInternalId;
@@ -394,6 +408,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         transactionDTO.DestinationPortfolio = (valueDestPortfolio > 0) ? portfolios.find(x => x.Id === valueDestPortfolio) ?? null : null;
         transactionDTO.Operation = operationDTO;
         transactionDTO.ParentTransaction = null;
+        transactionDTO.Impacts = incidences;
 
         let response: I.Response = {} as I.Response;
         if (isEditing)
@@ -454,135 +469,147 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
                                 <CalculatorIcon width="35" height="35" fill={theme.colors.quintenaryIcon}/>
                             </TouchableOpacity>
                         </View>
-                        {!typeSelectedIsTransference() &&
-                            <TextInput
-                                text={"Descrição"}
-                                isMoveText={false}
-                                value={valueDescription}
-                                setValue={setValueDescription}
-                                icon={<HistoryIcon width={30} fill={theme.colors.quintenaryIcon}/>}
-                                onPressIcon={handleOperationsClick}
-                            />
-                        }
-                        <View style={transactionCreateStyle.areaDateTime}>
-                            <TextInput
-                                text={"Data"}
-                                isMoveText={false}
-                                value={valueDate}
-                                setValue={setValueDate}
-                                icon={<TodayIcon width={30} fill={theme.colors.quintenaryIcon}/>}
-                                onPressIcon={() => handleDateTimeClick(true, 'date')}
-                                width={"49%"}
-                            />
-                            <TextInput
-                                text={"Hora"}
-                                isMoveText={false}
-                                value={valueTime}
-                                setValue={setValueTime}
-                                icon={<ClockIcon width={30} fill={theme.colors.quintenaryIcon}/>}
-                                onPressIcon={() => handleDateTimeClick(true, 'time')}
-                                width={"49%"}
-                            />
-                            {showDate && <DateTimePicker
-                                testID="dateTimePicker"
-                                value={new Date(Number(valueDate.split('/')[2]), Number(valueDate.split('/')[1]) - 1, Number(valueDate.split('/')[0]), Number(valueTime.split(':')[0]), Number(valueTime.split(':')[1]), Number(valueTime.split(':')[2]))}
-                                mode={mode}
-                                is24Hour={true}
-                                display="default"
-                                onChange={onChangeDate}
-                            />}
-                        </View>
-                        {!typeSelectedIsTransference() &&
+                        <Box title="Informações" icon="info" style={transactionCreateStyle.areaBox}>
+                            {!typeSelectedIsTransference() &&
+                                <TextInput
+                                    text={"Descrição"}
+                                    isMoveText={false}
+                                    value={valueDescription}
+                                    setValue={setValueDescription}
+                                    icon={<HistoryIcon width={30} fill={theme.colors.quintenaryIcon}/>}
+                                    onPressIcon={handleOperationsClick}
+                                    containerStyle={transactionCreateStyle.informationField}
+                                />
+                            }
+                            <View style={transactionCreateStyle.areaDateTime}>
+                                <TextInput
+                                    text={"Data"}
+                                    isMoveText={false}
+                                    value={valueDate}
+                                    setValue={setValueDate}
+                                    icon={<TodayIcon width={30} fill={theme.colors.quintenaryIcon}/>}
+                                    onPressIcon={() => handleDateTimeClick(true, 'date')}
+                                    width={"49%"}
+                                    containerStyle={transactionCreateStyle.informationField}
+                                />
+                                <TextInput
+                                    text={"Hora"}
+                                    isMoveText={false}
+                                    value={valueTime}
+                                    setValue={setValueTime}
+                                    icon={<ClockIcon width={30} fill={theme.colors.quintenaryIcon}/>}
+                                    onPressIcon={() => handleDateTimeClick(true, 'time')}
+                                    width={"49%"}
+                                    containerStyle={transactionCreateStyle.informationField}
+                                />
+                                {showDate && <DateTimePicker
+                                    testID="dateTimePicker"
+                                    value={new Date(Number(valueDate.split('/')[2]), Number(valueDate.split('/')[1]) - 1, Number(valueDate.split('/')[0]), Number(valueTime.split(':')[0]), Number(valueTime.split(':')[1]), Number(valueTime.split(':')[2]))}
+                                    mode={mode}
+                                    is24Hour={true}
+                                    display="default"
+                                    onChange={onChangeDate}
+                                />}
+                            </View>
+                            {!typeSelectedIsTransference() &&
+                                <Select
+                                    label={"Categoria"}
+                                    value={valueCategory}
+                                    setValue={setValueCategory}
+                                    data={categories}
+                                    parentScreen={stack}
+                                    registerScreen={"CategoryCreate"}
+                                    navigation={navigation}
+                                    sourceScreen={route.name}
+                                    reference={constants.operations.category}
+                                    containerStyle={transactionCreateStyle.informationCategoryField}
+                                />
+                            }
                             <Select
-                                label={"Categoria"}
-                                value={valueCategory}
-                                setValue={setValueCategory}
-                                data={categories}
-                                parentScreen={stack}
-                                registerScreen={"CategoryCreate"}
-                                navigation={navigation}
-                                sourceScreen={route.name}
-                                reference={constants.operations.category}
-                            />
-                        }
-                        <Select
-                            label={"Conta" + ((typeSelected === TypesTransaction.Transference) ? " Origem" : "")}
-                            value={valuePortfolio}
-                            setValue={setValuePortfolio}
-                            data={portfolios}
-                            parentScreen={stack}
-                            registerScreen={"AccountCreate"}
-                            navigation={navigation}
-                            sourceScreen={route.name}
-                            reference={constants.operations.portfolio}
-                        />
-                        {typeSelectedIsTransference() &&
-                            <Select
-                                label={"Conta Destino"}
-                                value={valueDestPortfolio}
-                                setValue={setValueDestPortfolio}
+                                label={"Conta" + ((typeSelected === TypesTransaction.Transference) ? " Origem" : "")}
+                                value={valuePortfolio}
+                                setValue={setValuePortfolio}
                                 data={portfolios}
                                 parentScreen={stack}
                                 registerScreen={"AccountCreate"}
                                 navigation={navigation}
                                 sourceScreen={route.name}
-                                reference={constants.operations.destinationPortfolio}
+                                reference={constants.operations.portfolio}
+                                containerStyle={transactionCreateStyle.informationSelectField}
                             />
-                        }
-                        <TextInput
-                            text={"Observação"}
-                            isMoveText={false}
-                            value={valueNote}
-                            setValue={setValueNote}
-                        />
-                        {!typeSelectedIsTransference() &&
-                            <>
-                                {user.Role === constants.userRoleAdmin &&
-                                    <View style={transactionCreateStyle.areaButtonAdd}>
-                                        <AuxiliaryButton
-                                            text="Alterar Incidências"
-                                            onPress={handleIncidenceClick}
-                                            icon="edit"
-                                            iconColor={theme.colors.quaternaryIcon}
-                                            type="secondary"
-                                            disabled={valueValue === 0 || valuePortfolio === 0}
-                                        />
-                                    </View>
-                                }
-                                <View style={transactionCreateStyle.areaChecks}>
-                                    <CheckBox
-                                        value={isRecurrent}
-                                        onValueChange={setIsRecurrent}
-                                        label="Recorrente"
-                                        disabled={operation.Id !== undefined}
+                            {typeSelectedIsTransference() &&
+                                <Select
+                                    label={"Conta Destino"}
+                                    value={valueDestPortfolio}
+                                    setValue={setValueDestPortfolio}
+                                    data={portfolios}
+                                    parentScreen={stack}
+                                    registerScreen={"AccountCreate"}
+                                    navigation={navigation}
+                                    sourceScreen={route.name}
+                                    reference={constants.operations.destinationPortfolio}
+                                    containerStyle={transactionCreateStyle.informationSelectField}
+                                />
+                            }
+                            <TextInput
+                                text={"Observação"}
+                                isMoveText={false}
+                                value={valueNote}
+                                setValue={setValueNote}
+                                containerStyle={transactionCreateStyle.informationNoteField}
+                            />
+                            {!typeSelectedIsTransference() &&
+                                user.Role === constants.userRoleAdmin &&
+                                <View style={transactionCreateStyle.informationAction}>
+                                    <AuxiliaryButton
+                                        text="Alterar Incidências"
+                                        onPress={handleIncidenceClick}
+                                        icon="edit"
+                                        iconColor={theme.colors.quaternaryIcon}
+                                        type="secondary"
+                                        disabled={valueValue === 0 || valuePortfolio === 0}
                                     />
                                 </View>
-                                <View>
+                            }
+                        </Box>
+                        {!typeSelectedIsTransference() &&
+                            <>
+                                <Box title="Repetições" icon="exchange" style={transactionCreateStyle.areaBox}>
                                     <View style={transactionCreateStyle.areaChecks}>
                                         <CheckBox
-                                            value={isPaindInstallments}
-                                            onValueChange={handlePaindInstallmentSelect}
-                                            label="Parcelado"
-                                            disabled={isEditing || isRecurrent}
+                                            value={isRecurrent}
+                                            onValueChange={setIsRecurrent}
+                                            label="Recorrente"
+                                            disabled={operation.Id !== undefined}
                                         />
                                     </View>
-                                    {isPaindInstallments &&
-                                        <View style={transactionCreateStyle.areaTimes}>
-                                            <TextInput
-                                                text={"Vezes"}
-                                                isMoveText={false}
-                                                value={valueTimes?.toString() ?? ""}
-                                                setValue={setValueTimes}
-                                                width={"50%"}
-                                                editable={!isEditing}
-                                                //messageText={(valueTimes != 0) ? `Total: R$ ${(valueValue * valueTimes).toFixed(2)}` : ""}
+                                    <View>
+                                        <View style={transactionCreateStyle.areaChecks}>
+                                            <CheckBox
+                                                value={isPaindInstallments}
+                                                onValueChange={handlePaindInstallmentSelect}
+                                                label="Parcelado"
+                                                disabled={isEditing || isRecurrent}
                                             />
-                                            <Text style={transactionCreateStyle.textTotal}>
-                                                {(valueTimes != 0) ? `Total: \nR$ ${(valueValue * valueTimes).toFixed(2)}` : ""}
-                                            </Text>
                                         </View>
-                                    }
-                                </View>
+                                        {isPaindInstallments &&
+                                            <View style={transactionCreateStyle.areaTimes}>
+                                                <TextInput
+                                                    text={"Vezes"}
+                                                    isMoveText={false}
+                                                    value={valueTimes?.toString() ?? ""}
+                                                    setValue={setValueTimes}
+                                                    width={"50%"}
+                                                    editable={!isEditing}
+                                                    //messageText={(valueTimes != 0) ? `Total: R$ ${(valueValue * valueTimes).toFixed(2)}` : ""}
+                                                />
+                                                <Text style={transactionCreateStyle.textTotal}>
+                                                    {(valueTimes != 0) ? `Total: \nR$ ${(valueValue * valueTimes).toFixed(2)}` : ""}
+                                                </Text>
+                                            </View>
+                                        }
+                                    </View>
+                                </Box>
                                 <View style={transactionCreateStyle.areaChecks}>
                                     <CheckBox
                                         value={valueConsolidated}

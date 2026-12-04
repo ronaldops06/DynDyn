@@ -27,6 +27,9 @@ namespace Api.Data.Mapping
             builder.Property(u => u.Value)
                 .IsRequired();
 
+            builder.Property(u => u.AppliedToValue)
+                .IsRequired();
+
             builder.Property(u => u.DataCriacao);
 
             builder.Property(u => u.DataAlteracao);
@@ -41,7 +44,7 @@ namespace Api.Data.Mapping
                 .WithMany()
                 .HasForeignKey(e => e.PortfolioAttributeId)
                 .OnDelete(DeleteBehavior.Restrict)
-                .IsRequired();
+                .IsRequired(false);
             
             builder.HasOne(u => u.User)
                 .WithMany()

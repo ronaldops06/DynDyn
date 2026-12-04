@@ -32,6 +32,19 @@ const Button = (props: ButtonProps) => {
                 return styleCadastro.quaternaryButton;
         }
     }
+    
+    const getTextButtonStyle = (type: string) => {
+        switch (type) {
+            case 'primary':
+                return styleCadastro.textButtonSave;
+            case 'secondary':
+                return styleCadastro.textSecondaryButton;
+            case 'tertiary':
+                return styleCadastro.textTertiaryButton;
+            case 'quaternary':
+                return styleCadastro.textQuaternaryButton;
+        }
+    }
 
     return (
         <TouchableOpacity
@@ -43,7 +56,7 @@ const Button = (props: ButtonProps) => {
                 <ActivityIndicator size="small" color={theme.colors.tertiaryTextColor}/>
             }
             <Text
-                style={type === 'primary' ? styleCadastro.textButtonSave : styleCadastro.textSecondaryButton}>{props.label}</Text>
+                style={getTextButtonStyle(type)}>{props.label}</Text>
         </TouchableOpacity>
     );
 }

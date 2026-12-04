@@ -2,7 +2,6 @@ import * as I from '../interfaces/interfaces';
 import {DashboardItem} from '../interfaces/interfaces';
 import {loadSynchronizationByCreationsDateAndOperation, setLastSynchronization} from "./synchronization.controller";
 import {constants} from "../constants";
-import Moment from "moment";
 import {loadInternalPortfolio} from "./portfolio.controller";
 import {
     deleteInternalBalance,
@@ -39,7 +38,7 @@ export const synchronizationAllBalance= async (): Promise<I.Response | null> => 
     console.log("inicio sync balance");
     let synchronization = await loadSynchronizationByCreationsDateAndOperation(null, null, constants.operations.balance);
 
-    let params = `LastSyncDate=${Moment(synchronization.ExecutionDate).format('YYYY-MM-DD HH:mm:ss')}`;
+    let params = `LastSyncDate=${synchronization.ExecutionDate.toISOString()}`;
 
     let response = await getBalances(params);
 

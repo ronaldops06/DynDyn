@@ -19,6 +19,7 @@ import {alterPortfolio, excludePortfolio, loadAllPortfolio, loadAllPortfolioInte
 import {useTheme} from '../../contexts/ThemeContext';
 import {getStyle} from "../../styles/styles";
 import {getAccountStyle} from './styles';
+import {CustomAlert} from "../../components/CustomAlert";
 
 const Portfolio = ({navigation, route}: {navigation: any, route: any}) => {
     const { theme } = useTheme();
@@ -143,56 +144,33 @@ const Portfolio = ({navigation, route}: {navigation: any, route: any}) => {
     }
 
     const onSwipeLeft = async (data: I.Portfolio) => {
+        await CustomAlert("Atenção!",
+            "Esta conta será excluída. Deseja continuar?",
+            async () => {
+                let response = await excludePortfolio(data.Id, data.InternalId);
+                validateLogin(response, navigation);
 
-        Alert.alert("Atenção!",
-            "Esta conta terá o status alterado. Deseja continuar?",
-            [
-                {
-                    text: "Não",
-                    style: "cancel"
-                },
-                {
-                    text: "Sim",
-                    onPress: async () => {
-                        data.Status = (data.Status === constants.status.active.Id) ? constants.status.inactive.Id : constants.status.active.Id;
-                        let response = await alterPortfolio(data);
-                        validateLogin(response, navigation);
-
-                        setPortfolios((prevPortfolios) =>
-                            prevPortfolios.map((item) =>
-                                item.Id === data.Id ? data : item
-                            )
-                        );
-                    }
+                if (response.success) {
+                    setIsLoadInternal(true);
+                    setPortfolios([]);
                 }
-            ],
-            {cancelable: false}
-        );
+            });
     }
 
-    const onSwipeRight = (data: I.Portfolio) => {
-        Alert.alert("Atenção!",
-            "Esta conta será excluída. Deseja continuar?",
-            [
-                {
-                    text: "Não",
-                    style: "cancel"
-                },
-                {
-                    text: "Sim",
-                    onPress: async () => {
-                        let response = await excludePortfolio(data.Id, data.InternalId);
-                        validateLogin(response, navigation);
+    const onSwipeRight = async (data: I.Portfolio) => {
+        await CustomAlert("Atenção!",
+            "Esta conta terá o status alterado. Deseja continuar?",
+            async () => {
+                data.Status = (data.Status === constants.status.active.Id) ? constants.status.inactive.Id : constants.status.active.Id;
+                let response = await alterPortfolio(data);
+                validateLogin(response, navigation);
 
-                        if (response.success) {
-                            setIsLoadInternal(true);
-                            setPortfolios([]);
-                        }
-                    }
-                }
-            ],
-            {cancelable: false}
-        );
+                setPortfolios((prevPortfolios) =>
+                    prevPortfolios.map((item) =>
+                        item.Id === data.Id ? data : item
+                    )
+                );
+            });
     }
 
     const handleNewClick = () => {

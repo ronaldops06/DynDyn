@@ -1,14 +1,16 @@
 import React from "react";
-import { Text, View } from "react-native";
+import {Text, View} from "react-native";
 import {ViewStyle} from "react-native/Libraries/StyleSheet/StyleSheetTypes";
 import {StyleProp} from "react-native/Libraries/StyleSheet/StyleSheet";
 
-import { useTheme } from "../../contexts/ThemeContext";
-import { getBoxStyle } from "./styles";
+import {useTheme} from "../../contexts/ThemeContext";
+import {getBoxStyle} from "./styles";
+import Icon from "../Icon";
 
 interface BoxProps {
-    title: string;
+    title?: string | undefined;
     description?: string | undefined;
+    icon?: string | undefined;
     isVisibleBorder?: boolean;
     borderType?: "solid" | "dashed";
     style?: StyleProp<ViewStyle> | undefined;
@@ -16,7 +18,7 @@ interface BoxProps {
 }
 
 const Box = (props: BoxProps) => {
-    const { theme } = useTheme();
+    const {theme} = useTheme();
     const boxStyle = getBoxStyle(theme);
 
     const {
@@ -34,7 +36,14 @@ const Box = (props: BoxProps) => {
         <View style={[containerStyle, props.style]}>
             <View style={boxStyle.header}>
                 <View style={boxStyle.headerText}>
-                    <Text style={boxStyle.title}>{props.title}</Text>
+                    <View style={boxStyle.areaTitle}>
+                        {props.icon &&
+                            <Icon name={props.icon} size={25} color={theme.colors.quaternaryIcon}/>
+                        }
+                        {props.title &&
+                            <Text style={boxStyle.title}>{props.title}</Text>
+                        }
+                    </View>
                     {props.description &&
                         <Text style={boxStyle.description}>{props.description}</Text>
                     }

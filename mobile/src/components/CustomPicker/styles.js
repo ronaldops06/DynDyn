@@ -20,7 +20,7 @@ export const getCustomPickerStyle = (theme) => StyleSheet.create({
         border: 0,
         borderColor: "red",
         fontSize: 16,
-        height: 40,
+        height: 50,
         color: theme.colors.primaryTextColor,
     },
     label: {

@@ -89,7 +89,8 @@ namespace CrossCutting.Mappings
             .ForMember(dest => dest.Consolidated, opt => opt.MapFrom(src => (src.Consolidated == SituationType.Sim) ? true : false));
             CreateMap<TransactionImpactRequestDto, TransactionImpactModel>()
                 .ForMember(dest => dest.PortfolioId, opt => opt.MapFrom(src => src.Portfolio.Id))
-                .ForMember(dest => dest.PortfolioAttributeId, opt => opt.MapFrom(src => src.PortfolioAttribute.Id))
+                .ForMember(dest => dest.PortfolioAttributeId, opt => opt.MapFrom(src =>
+                    src.PortfolioAttribute == null ? (int?)null : src.PortfolioAttribute.Id))
                 .ForMember(dest => dest.ImpactType, opt => opt.MapFrom(src => src.ImpactType.ToEnum<TransactionImpactType>()))
                 .ForMember(dest => dest.OperationType, opt => opt.MapFrom(src => src.OperationType.ToEnum<TransactionImpactOperationType>()));
             CreateMap<TransactionImpactModel, TransactionImpactResponseDto>()
