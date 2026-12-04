@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'server_v2/src/Worker.Service/**'
+      - 'server_v2/src/Api.Domain/**'
       - '.github/workflows/deploy-worker.yml'
 
 jobs:
@@ -19,7 +20,7 @@ jobs:
       - name: Configurar .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
           
       - name: Ir para a pasta do projeto
         working-directory: ./server_v2/src/Worker.Service
