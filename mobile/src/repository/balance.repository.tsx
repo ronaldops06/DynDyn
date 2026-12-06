@@ -2,6 +2,7 @@ import {openDatabase} from "./database";
 import {Balance, BalanceTotals, DashboardItem} from "../interfaces/interfaces";
 import {constants} from "../constants";
 import {ResultSet, Transaction} from "react-native-sqlite-storage";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableBalance = async () => {
     const db = await openDatabase();
@@ -197,8 +198,8 @@ export const getParameters = (userLogin: string, balance: Balance, acao: string)
         Portfolio.InternalId,
         Month,
         Year,
-        DataCriacao,
-        DataAlteracao,
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         userLogin];
     
     if (acao === constants.acao.update) {

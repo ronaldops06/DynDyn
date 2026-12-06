@@ -2,6 +2,7 @@ import {Category} from "../interfaces/interfaces";
 import { openDatabase } from "./database";
 import {constants} from "../constants";
 import {ResultSet} from "react-native-sqlite-storage";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableCategory = async () => {
     const db = await openDatabase();
@@ -48,8 +49,8 @@ export const insertCategory = async (userLogin: string, category: Category): Pro
         Name, 
         Type, 
         Status, 
-        DataCriacao, 
-        DataAlteracao, 
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         userLogin]
     );
 
@@ -82,8 +83,8 @@ export const updateCategory = async (category: Category): Promise<Category> => {
         Name, 
         Type, 
         Status,
-        DataCriacao, 
-        DataAlteracao,
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         InternalId
         ]
     );

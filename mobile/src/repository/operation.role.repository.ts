@@ -2,6 +2,7 @@ import {OperationRole} from "../interfaces/interfaces";
 import { openDatabase } from "./database";
 import {constants} from "../constants";
 import {ResultSet} from "react-native-sqlite-storage";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableOperationRole = async () => {
     const db = await openDatabase();
@@ -39,8 +40,8 @@ export const insertOperationRole = async (userLogin: string, operationRole: Oper
                 + ') VALUES (?, ?, ?, ?, ?)',
       [ Id,
         Name,
-        DataCriacao, 
-        DataAlteracao, 
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         userLogin]
     );
 
@@ -67,8 +68,8 @@ export const updateOperationRole = async (operationRole: OperationRole): Promise
         + 'WHERE internal_id = ?',
         [ Id,
         Name,
-        DataCriacao, 
-        DataAlteracao,
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         InternalId
         ]
     );

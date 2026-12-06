@@ -6,6 +6,7 @@ import {
     selectOperationRoleByOperationInternalId,
     selectOperationRoleByTotalizerRoleInternalId
 } from "./operation.role.repository";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableTotalizerRole = async () => {
     const db = await openDatabase();
@@ -49,7 +50,7 @@ export const insertTotalizerRole = async (userLogin: string, totalizerRole: Tota
     const { Id,
             Code,
             Type,
-            DataCriacao, 
+            DataCriacao,
             DataAlteracao,
             OperationRoles } = totalizerRole;
     
@@ -65,8 +66,8 @@ export const insertTotalizerRole = async (userLogin: string, totalizerRole: Tota
       [ Id,
         Code,
         Type,
-        DataCriacao, 
-        DataAlteracao, 
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         userLogin]
     );
 
@@ -101,8 +102,8 @@ export const updateTotalizerRole = async (userLogin: string, totalizerRole: Tota
         [ Id,
         Code,
         Type,
-        DataCriacao, 
-        DataAlteracao,
+        formatSaoPauloDateTime(DataCriacao),
+        formatSaoPauloDateTime(DataAlteracao),
         InternalId
         ]
     );

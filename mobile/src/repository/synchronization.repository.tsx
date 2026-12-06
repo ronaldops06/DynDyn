@@ -1,5 +1,6 @@
 import { Synchronization } from "../interfaces/interfaces";
 import { openDatabase } from "./database";
+import {formatSaoPauloDateTime, parseSaoPauloDateTime} from "../dateTime";
 
 export const createTableSynchronization = async () => {
     const db = await openDatabase();
@@ -33,9 +34,9 @@ export const insertSynchronization = async (userLogin: string, synchronization: 
                 + ', reference'
                 + ') VALUES (?, ?, ?, ?, ?)',
       [ Operation,
-        ExecutionDate.toString(), 
-        StartCreationDate?.toString(), 
-        EndCreationDate?.toString(),
+        formatSaoPauloDateTime(ExecutionDate),
+        formatSaoPauloDateTime(StartCreationDate),
+        formatSaoPauloDateTime(EndCreationDate),
         userLogin]
     );
     
@@ -60,9 +61,9 @@ export const updateSynchronization = async (synchronization: Synchronization): P
            + ', end_creation_date = ?'
         + 'WHERE internal_id = ?',
         [ Operation,
-          ExecutionDate.toString(), 
-          StartCreationDate?.toString(),
-          EndCreationDate?.toString(),
+          formatSaoPauloDateTime(ExecutionDate),
+          formatSaoPauloDateTime(StartCreationDate),
+          formatSaoPauloDateTime(EndCreationDate),
           InternalId
         ]
     );
@@ -94,12 +95,16 @@ export const selectSynchronizationByCreationsDateAndOperation = async (userLogin
 }  
 
 const formatResult = (item: any): Synchronization => {
+    const executionDate = parseSaoPauloDateTime(item.execution_date);
+    if (!executionDate)
+        throw new Error("Synchronization execution date is missing.");
+
     const synchronization: Synchronization = {
         InternalId: item.internal_id,
         Operation: item.operation,
-        ExecutionDate: new Date(item.execution_date),
-        StartCreationDate: new Date(item.start_creation_date),
-        EndCreationDate: new Date(item.end_creation_date)
+        ExecutionDate: executionDate,
+        StartCreationDate: parseSaoPauloDateTime(item.start_creation_date),
+        EndCreationDate: parseSaoPauloDateTime(item.end_creation_date)
     }
 
     return synchronization;
@@ -128,10 +133,10 @@ const getParams = (userLogin: string, startCreationDate: Date | null, endCreatio
     params.push(operation);
     
     if (startCreationDate)
-        params.push(startCreationDate.toString());
+        params.push(formatSaoPauloDateTime(startCreationDate));
 
     if(endCreationDate)
-        params.push(endCreationDate.toString());
+        params.push(formatSaoPauloDateTime(endCreationDate));
     
     return params;
 }

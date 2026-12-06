@@ -15,7 +15,7 @@ import { createTableBalance } from "./src/repository/balance.repository";
 import {createAndroidChannel, setupFirebaseListeners} from "./src/controller/firebase.controller";
 import {initBackgroundFetch} from "./src/background/background.fetch";
 import crashlytics from '@react-native-firebase/crashlytics';
-import {createTableOperationRole} from "./src/repository/operation.role.repository";
+import { createTableOperationRole} from "./src/repository/operation.role.repository";
 import {createTableTotalizerRole} from "./src/repository/totalizer.role.repository";
 
 const App = () => {
@@ -46,7 +46,6 @@ const App = () => {
         await createTableBalance();
         await createTableTotalizerRole();
         await createTableSynchronization();
-
         // 🔥 Paralelo
         await Promise.all([
           createAndroidChannel(),

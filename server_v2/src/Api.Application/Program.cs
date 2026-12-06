@@ -1,6 +1,7 @@
 global using Asp.Versioning;
 
 using System.Runtime.CompilerServices;
+using Api.Application.Json;
 using Api.CrossCutting.Mappings;
 using AutoMapper;
 using CrossCutting.DependencyInjection;
@@ -55,6 +56,7 @@ builder.Services.AddControllers()
 .AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.PropertyNamingPolicy = null;
+    options.JsonSerializerOptions.Converters.Add(new SaoPauloDateTimeConverter());
 });
 
 builder.Services.AddSwaggerGen(c =>

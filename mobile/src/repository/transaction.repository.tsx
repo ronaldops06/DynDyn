@@ -1,5 +1,3 @@
-import Moment from 'moment';
-
 import {constants} from "../constants";
 import {TypesTransaction} from '../enums/enums';
 import {
@@ -16,6 +14,7 @@ import {
 import {openDatabase} from "./database";
 import SQLite from "react-native-sqlite-storage";
 import {selectPortfolioByInternalId} from "./portfolio.repository";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableTransaction = async () => {
     const db = await openDatabase();
@@ -176,8 +175,8 @@ export const insertTransaction = async (userLogin: string, transaction: Transact
             DestinationPortfolio?.InternalId,
             Operation?.InternalId,
             ParentTransaction?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             userLogin]
     );
 
@@ -233,8 +232,8 @@ export const updateTransaction = async (transaction: Transaction): Promise<Trans
             DestinationPortfolio?.InternalId,
             Operation?.InternalId,
             ParentTransaction?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             InternalId
         ]
     );
@@ -346,8 +345,8 @@ export const selectAllTransactions = async (userLogin: string, dateInicio: Date,
         + '  LIMIT ? '
         + '  OFFSET ?',
         [userLogin,
-            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'),
-            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            formatSaoPauloDateTime(dateInicio),
+            formatSaoPauloDateTime(dateFim),
             constants.pageSize,
             (pageNumber - 1) * constants.pageSize
         ]);
@@ -382,8 +381,8 @@ export const selectAllTransactionsView = async (
         + '  OFFSET ?',
         [
             userLogin,
-            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'),
-            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            formatSaoPauloDateTime(dateInicio),
+            formatSaoPauloDateTime(dateFim),
             constants.pageSize,
             (pageNumber - 1) * constants.pageSize
         ]);
@@ -434,8 +433,8 @@ export const selectContAll = async (userLogin: string, dateInicio: Date, dateFim
         + ' WHERE reference = ?'
         + '   AND data_criacao BETWEEN ? AND ?',
         [userLogin,
-            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'),
-            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            formatSaoPauloDateTime(dateInicio),
+            formatSaoPauloDateTime(dateFim),
         ]);
 
     return results[0]?.rows.length > 0
@@ -466,8 +465,8 @@ export const selectTransactionsTotals = async (userLogin: string, dateInicio: Da
     params.push(userLogin);
     params.push(constants.operationType.transfer.Id);
     params.push(0);
-    params.push(Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'));
-    params.push(Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'));
+    params.push(formatSaoPauloDateTime(dateInicio));
+    params.push(formatSaoPauloDateTime(dateFim));
     
     if (consolidated !== null)
         params.push(consolidated ? 1 : 0);
@@ -475,8 +474,8 @@ export const selectTransactionsTotals = async (userLogin: string, dateInicio: Da
     params.push(userLogin);
     params.push(constants.operationType.transfer.Id);
     params.push(1);
-    params.push(Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'));
-    params.push(Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'));
+    params.push(formatSaoPauloDateTime(dateInicio));
+    params.push(formatSaoPauloDateTime(dateFim));
 
     if (consolidated !== null)
         params.push(consolidated ? 1 : 0);
@@ -595,8 +594,8 @@ const insertTransactionImpact = async (
             impact.ImpactType,
             impact.OperationType,
             impact.AppliedToValue === 1 ? 1 : 0,
-            impact.DataCriacao,
-            impact.DataAlteracao,
+            formatSaoPauloDateTime(impact.DataCriacao),
+            formatSaoPauloDateTime(impact.DataAlteracao),
             userLogin
         ]
     );
@@ -633,8 +632,8 @@ const updateTransactionImpact = async (
             impact.ImpactType,
             impact.OperationType,
             impact.AppliedToValue === 1 ? 1 : 0,
-            impact.DataCriacao,
-            impact.DataAlteracao,
+            formatSaoPauloDateTime(impact.DataCriacao),
+            formatSaoPauloDateTime(impact.DataAlteracao),
             userLogin,
             transactionInternalId,
             impact.InternalId
@@ -728,8 +727,8 @@ export const selectDashboardTransactionGroupByMonthAndCategory = async (userLogi
         '   AND ope.type         = ?'+
         ' GROUP BY cat.name',
         [userLogin,
-            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'), 
-            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            formatSaoPauloDateTime(dateInicio),
+            formatSaoPauloDateTime(dateFim),
             operationType
         ]
     );
@@ -770,8 +769,8 @@ export const selectDashboardTransactionsByMonth = async (
             revenueType,
             expenseType,
             userLogin,
-            Moment(dateInicio).format('YYYY-MM-DD HH:mm:ss'),
-            Moment(dateFim).format('YYYY-MM-DD HH:mm:ss'),
+            formatSaoPauloDateTime(dateInicio),
+            formatSaoPauloDateTime(dateFim),
             revenueType,
             expenseType
         ]

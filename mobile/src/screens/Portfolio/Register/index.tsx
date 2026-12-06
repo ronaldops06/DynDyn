@@ -103,9 +103,9 @@ const PortfolioRegister = ({navigation, route}: any) => {
             setDescription(data.Description);
             setParentPortfolio(data.ParentPortfolio?.Id ?? 0);
             setStatus(data.Status === constants.status.active.Id);
-            setAcquisitionDate(data.DataCriacao);
+            setAcquisitionDate(Moment(data.DataCriacao).format('DD/MM/YYYY'));
             setAcquisitionValue(data.AcquisitionCost);
-            setSaleDate(data.EndDate);
+            setSaleDate(data.EndDate ? Moment(data.EndDate).format('DD/MM/YYYY') : "");
             setCurrency(data.CurrencyCode);
             setPortfolioAttributes(data.Attributes)
         }

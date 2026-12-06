@@ -3,6 +3,7 @@ import {addColumnIfNotExists, openDatabase} from "./database";
 import {selectOptionByAttributeInternalId} from "./attribute.repository";
 import {constants} from "../constants";
 import SQLite, {ResultSet} from "react-native-sqlite-storage";
+import {formatSaoPauloDateTime, parseSaoPauloDateTime} from "../dateTime";
 
 export const createTablePortfolios = async () => {
     const db = await openDatabase();
@@ -112,14 +113,14 @@ export const insertPortfolio = async (userLogin: string, portfolio: Portfolio): 
             Description,
             CurrencyCode,
             AcquisitionCost,
-            EndDate,
+            formatSaoPauloDateTime(EndDate),
             Type,
             Group,
             Status,
             Category?.InternalId,
             ParentPortfolio?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             userLogin]
     );
 
@@ -173,14 +174,14 @@ export const updatePortfolio = async (userLogin: string, portfolio: Portfolio) =
             Description,
             CurrencyCode,
             AcquisitionCost,
-            EndDate,
+            formatSaoPauloDateTime(EndDate),
             Type,
             Group,
             Status,
             Category?.InternalId,
             ParentPortfolio?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             InternalId
         ]
     );
@@ -195,8 +196,12 @@ export const updatePortfolio = async (userLogin: string, portfolio: Portfolio) =
         const existing = existingByAttributeId.get(item.Attribute.Id);
         const incomingDate = item.DataAlteracao ?? item.DataCriacao;
         const existingDate = existing?.DataAlteracao ?? existing?.DataCriacao;
-        const incomingTimestamp = incomingDate == null ? Number.NaN : Date.parse(String(incomingDate));
-        const existingTimestamp = existingDate == null ? 0 : Date.parse(String(existingDate));
+        const incomingTimestamp = incomingDate == null
+            ? Number.NaN
+            : parseSaoPauloDateTime(incomingDate)?.getTime() ?? Number.NaN;
+        const existingTimestamp = existingDate == null
+            ? 0
+            : parseSaoPauloDateTime(existingDate)?.getTime() ?? Number.NaN;
 
         return existing != null && Number.isFinite(incomingTimestamp) &&
             incomingTimestamp > existingTimestamp;
@@ -277,14 +282,14 @@ export const insertPortfolioAttribute = async (userLogin: string, portfolioInter
             ValueText,
             ValueNumber,
             ValueBoolean,
-            ValueDate,
+            formatSaoPauloDateTime(ValueDate),
             AttributeOption?.InternalId,
             ActionType,
             Status,
             Attribute.InternalId,
             portfolioInternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             userLogin
         ]);
 }
@@ -312,13 +317,13 @@ export const updatePortfolioAttribute = async (portfolioAttribute: PortfolioAttr
             ValueText,
             ValueNumber,
             ValueBoolean,
-            ValueDate,
+            formatSaoPauloDateTime(ValueDate),
             AttributeOption?.InternalId,
             ActionType,
             Status,
             Attribute.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             InternalId
         ]
     );
