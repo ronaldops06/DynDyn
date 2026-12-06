@@ -47,4 +47,4 @@ export const addColumnIfNotExists = async (db: SQLite.SQLiteDatabase, table: str
             `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
         );
     }
-}
+};

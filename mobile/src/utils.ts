@@ -73,7 +73,8 @@ export const getDate = (): Date => new Date(Moment().utc(true).format('YYYY-MM-D
 export const formatDate = (date: Date): string => Moment(date).format('DD/MM/YYYY');
 
 export const formatDateTime = (date: Date): string => Moment(date).format('DD/MM/YYYY HH:mm:ss');
-export const toLocalDate = (date): Date => Moment.parseZone(date, 'DD/MM/YYYY HH:mm:ss').toDate();
+export const toLocalDate = (date: string): Date =>
+    Moment(date, ['DD/MM/YYYY HH:mm:ss', 'DD/MM/YYYY']).toDate();
 
 export const isInternetConnected = async (): Promise<boolean> => {
     const state = await NetInfo.fetch();

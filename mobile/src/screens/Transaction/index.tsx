@@ -14,6 +14,7 @@ import * as I from '../../interfaces/interfaces';
 import {Situation, TypesTransaction} from '../../enums/enums';
 import {filterDynamic, hasAnyFilter, validateLogin} from "../../utils";
 import {constants} from "../../constants";
+import {formatSaoPauloDateTime, parseSaoPauloDateTime} from "../../dateTime";
 
 import {alterTransactionStatusFromList, excludeTransactionFromList, executeRecurringTransaction, generateTotalsTransactions, loadAllTransactionsViewInternal, loadAndPersistAllView} from '../../controller/transaction.controller';
 import TransactionItem from "./TransactionItem";
@@ -160,7 +161,9 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
         let transactionsGroup: I.TransactionsGroup[] = [] as I.TransactionsGroup[];
 
         transactions.map((item) => {
-            const formattedDate = new Date(item.DataCriacao).toISOString().split("T")[0];
+            const formattedDate = formatSaoPauloDateTime(item.DataCriacao)?.split(" ")[0];
+            if (!formattedDate)
+                throw new Error(`Transaction ${item.Id} has no creation date.`);
 
             const index = transactionsGroup.findIndex(x => x.date === formattedDate);
             if (index >= 0) {
@@ -175,9 +178,13 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
 
     const sortingData = (transactions: I.TransactionView[]): I.TransactionView[] => {
 
-        let unconsolidated = [...transactions.filter(x => !x.Consolidated).sort((a, b) => new Date(a.DataCriacao).getTime() - new Date(b.DataCriacao).getTime())];
+        let unconsolidated = [...transactions.filter(x => !x.Consolidated).sort((a, b) =>
+            parseSaoPauloDateTime(a.DataCriacao).getTime() - parseSaoPauloDateTime(b.DataCriacao).getTime()
+        )];
 
-        let consolidated = [...transactions.filter(x => x.Consolidated).sort((a, b) => new Date(b.DataCriacao).getTime() - new Date(a.DataCriacao).getTime())];
+        let consolidated = [...transactions.filter(x => x.Consolidated).sort((a, b) =>
+            parseSaoPauloDateTime(b.DataCriacao).getTime() - parseSaoPauloDateTime(a.DataCriacao).getTime()
+        )];
 
         return [...unconsolidated, ...consolidated];
     }

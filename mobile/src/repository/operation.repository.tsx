@@ -3,6 +3,7 @@ import {openDatabase} from "./database";
 import SQLite, {ResultSet} from "react-native-sqlite-storage";
 import {constants} from "../constants";
 import {selectOperationRoleByOperationInternalId} from "./operation.role.repository";
+import {formatSaoPauloDateTime} from "../dateTime";
 
 export const createTableOperation = async () => {
     const db = await openDatabase();
@@ -91,8 +92,8 @@ export const insertOperation = async (userLogin: string, operation: Operation): 
             Salary,
             Status,
             Category?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             userLogin]
     );
 
@@ -140,8 +141,8 @@ export const updateOperation = async (userLogin: string, operation: Operation) =
             Salary,
             Status,
             Category?.InternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             InternalId
         ]
     );

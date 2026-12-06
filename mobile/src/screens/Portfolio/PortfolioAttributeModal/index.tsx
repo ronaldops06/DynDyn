@@ -1,5 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {ScrollView, View} from "react-native";
+import Moment from "moment";
 import BottomModal from "../../../components/BottomModal";
 import Select from "../../../components/Select";
 import CheckBox from "../../../components/CheckBox";
@@ -74,7 +75,11 @@ const PortfolioAttributeModal = (props: PortfolioAttributeModalProps) => {
             setActionType(props.portfolioAttribute.ActionType.toString());
             setValueText(props.portfolioAttribute.ValueText ?? "");
             setValueNumber(props.portfolioAttribute.ValueNumber ?? 0);
-            setValueDate(props.portfolioAttribute.ValueDate?.toString());
+            setValueDate(
+                props.portfolioAttribute.ValueDate
+                    ? Moment(props.portfolioAttribute.ValueDate).format('DD/MM/YYYY')
+                    : ""
+            );
             setValueBoolean(props.portfolioAttribute.ValueBoolean === 1);
             setValueAttributeOption(props.portfolioAttribute.AttributeOption?.Id ?? 0);
         }

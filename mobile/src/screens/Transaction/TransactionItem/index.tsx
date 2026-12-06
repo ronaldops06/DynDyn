@@ -13,6 +13,7 @@ import StatusIcon from "../../../assets/done.svg";
 
 import * as I from '../../../interfaces/interfaces';
 import {TypesTransaction} from '../../../enums/enums';
+import {parseSaoPauloDateTime} from '../../../dateTime';
 
 import {useTheme} from '../../../contexts/ThemeContext';
 import {getTransactionItemStyle} from './styles';
@@ -126,7 +127,7 @@ const TransactionItem = React.memo((props: TransactionItemParms) => {
         let dateNow = new Date(moment().utc(true).format('YYYY-MM-DDTHH:mm:ss.SSS'));
         let alertDate = new Date(moment(dateNow.setDate(dateNow.getDate() - 5)).format('YYYY-MM-DDTHH:mm:ss.SSS'));
 
-        let creationDate = data.DataCriacao;
+        let creationDate = parseSaoPauloDateTime(data.DataCriacao);
 
         return (
             <>

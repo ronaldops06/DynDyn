@@ -2,6 +2,7 @@ import {Attribute, AttributeOption} from "../interfaces/interfaces";
 import {openDatabase} from "./database";
 import {constants} from "../constants";
 import SQLite, {ResultSet} from "react-native-sqlite-storage";
+import {formatSaoPauloDateTime, parseSaoPauloDateTime} from "../dateTime";
 
 export const createTableAttribute = async () => {
     const db = await openDatabase();
@@ -64,7 +65,7 @@ export const insertAttribute = async (userLogin: string, attribute: Attribute): 
                 + ', data_alteracao'
                 + ', reference'
                 + ') VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [ Id, Name, Description, DataType, Status, DataCriacao, DataAlteracao, userLogin]
+      [ Id, Name, Description, DataType, Status, formatSaoPauloDateTime(DataCriacao), formatSaoPauloDateTime(DataAlteracao), userLogin]
     );
 
     attribute.InternalId = result[0].insertId;
@@ -91,7 +92,7 @@ export const updateAttribute = async (userLogin: string, attribute: Attribute): 
             + ', data_criacao = ?'
             + ', data_alteracao = ?'
         + 'WHERE internal_id = ?',
-        [ Id, Name, Description, DataType, Status, DataCriacao, DataAlteracao, InternalId ]
+        [ Id, Name, Description, DataType, Status, formatSaoPauloDateTime(DataCriacao), formatSaoPauloDateTime(DataAlteracao), InternalId ]
     );
 
     //Remove da base interna os que não vierem
@@ -110,8 +111,15 @@ export const updateAttribute = async (userLogin: string, attribute: Attribute): 
     const update = Options.filter(item2 => {
         const item1 = mapItens.get(item2.Id);
 
-        return item1 &&
-            new Date(item2.DataCriacao) > new Date(item1.DataCriacao ?? new Date());
+        const incomingDate = parseSaoPauloDateTime(item2.DataCriacao);
+        const existingDate = item1?.DataCriacao
+            ? parseSaoPauloDateTime(item1.DataCriacao)
+            : null;
+
+        return item1 !== undefined
+            && incomingDate !== null
+            && existingDate !== null
+            && incomingDate > existingDate;
     });
 
     for (const item of remove) {
@@ -150,8 +158,8 @@ export const insertAttributeOption= async (userLogin: string, attributeInternalI
             IsDefault,
             Status,
             attributeInternalId,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             userLogin
         ]);
 }
@@ -175,8 +183,8 @@ export const updateAttributeOption = async (attributeOption: AttributeOption, db
             Label,
             IsDefault,
             Status,
-            DataCriacao,
-            DataAlteracao,
+            formatSaoPauloDateTime(DataCriacao),
+            formatSaoPauloDateTime(DataAlteracao),
             InternalId
         ]
     );
