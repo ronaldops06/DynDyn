@@ -14,6 +14,7 @@ interface SwipeItemProps {
     onSwipeLeft?: () => void;
     onSwipeRight?: () => void;
     statusOnSwipeLeft?: boolean;
+    disableSwipeLeft?: boolean;
     style?: StyleProp<ViewStyle> | undefined; 
 }
 
@@ -27,6 +28,9 @@ const SwipeItem = (props: SwipeItemProps) => {
     const touchMoved = useRef(false);
 
     const executeSwipeLeft = (move: number) => {
+        if (props.disableSwipeLeft)
+            return;
+
         if (moveX <= 40) {
             setMoveX(move);
         } else if (moveX > 40 && !executeSwipe) {
@@ -118,7 +122,7 @@ const SwipeItem = (props: SwipeItemProps) => {
 
     return (
         <View style={props.style ? props.style : cardStyle.cardBackground}>
-            {moveX > 0 && (showStatusOnSwipeLeft
+            {moveX > 0 && !props.disableSwipeLeft && (showStatusOnSwipeLeft
                 ? renderSwipeStatus("right")
                 : renderSwipeTrash("right"))
             }

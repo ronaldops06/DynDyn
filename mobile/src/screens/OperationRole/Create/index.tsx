@@ -8,6 +8,7 @@ import {
     excludeOperationRole
 } from "../../../controller/operation.role.controller.ts";
 import {PageRegister} from "../../../components/Page";
+import {showSuccessToast} from "../../../components/toast";
 import * as I from "../../../interfaces/interfaces.tsx";
 import TextInput from "../../../components/CustomTextInput";
 import {getOperationRoleCreateStyle} from "./create.styles";
@@ -53,6 +54,8 @@ const OperationRoleCreate = ({navigation, route}) => {
                     onPress: async () => {
                         let response = await excludeOperationRole(operationRoleId, operationRoleInternalId);
                         validateLogin(response, navigation);
+                        if (response.success)
+                            showSuccessToast("Papel de operação excluído com sucesso.");
                         validateSuccess(response, navigation, 'OperationRole');
                     }
                 }
@@ -91,6 +94,11 @@ const OperationRoleCreate = ({navigation, route}) => {
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Papel de operação atualizado com sucesso."
+                : "Papel de operação cadastrado com sucesso.");
+        }
         validateSuccess(response, navigation, 'OperationRole');
     };
     

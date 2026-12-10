@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {ActivityIndicator, Alert, Text, TouchableOpacity, View} from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import Toast from 'react-native-toast-message';
+import DateTimePicker, {DateTimePickerEvent} from '@react-native-community/datetimepicker';
 import Moment from 'moment';
 import CurrencyInput from 'react-native-currency-input';
 import ButtonSelectBar, {ButtonsSelectedProps} from '../../../components/ButtonSelectBar';
@@ -36,6 +37,7 @@ import {getStyleCadastro} from '../../../styles/styles.cadastro';
 import {getTransactionCreateStyle} from './styles';
 import {CustomAlert} from "../../../components/CustomAlert";
 import Box from "../../../components/Box";
+import {ensureTransactionImpacts} from "../transaction-utils";
 
 const TransactionCreate = ({navigation, route}: { navigation: any, route: any }) => {
     const {theme} = useTheme();
@@ -55,7 +57,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
     const [isLoadingTransaction, setIsLoadingTransaction] = useState(paramIsEditing);
     const [typeSelected, setTypeSelected] = useState(2);
     const [showDate, setShowDate] = useState(false);
-    const [mode, setMode] = useState('date');
+    const [mode, setMode] = useState<'date' | 'time'>('date');
     const [categories, setCategories] = useState<I.Category[]>([]);
     const [portfolios, setPortfolios] = useState<I.Portfolio[]>([]);
     const [transactionId, setTransactionId] = useState(0);
@@ -76,7 +78,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
     const [isPaindInstallments, setIsPaindInstallments] = useState<boolean>(false);
     const [installment, setInstallment] = useState(1);
     const [valueTimes, setValueTimes] = useState(1);
-    const [incidences, setIncidences] = useState<I.TransactionImpact[]>(null);
+    const [incidences, setIncidences] = useState<I.TransactionImpact[] | null>(null);
     const [showModal, setShowModal] = useState(false);
     const [showCalculator, setShowCalculator] = useState(false);
 
@@ -100,6 +102,52 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
             }
         }, [route.params?.actionNavigation])
     );
+
+    useEffect(() => {
+        const fetchData = async () => {
+            let user = await getUserByStorage()
+            setUser(user);
+        }
+        fetchData();
+        setIsEditing(paramIsEditing);
+        setTransactionInternalId(paramTransactionInternalId);
+
+        if (paramIsEditing) {
+            void loadDataSreen();
+        }
+        void getLists();
+
+        const tab = getCurrentStack(navigation);
+        setStack(tab);
+    }, [])
+
+    useEffect(() => {
+        if (!isLoadingLists && !isLoadingTransaction)
+            stepInput.current?.focus();
+    }, [isLoadingLists, isLoadingTransaction]);
+
+    useEffect(() => {
+        setMode('date');
+        if (!paramIsEditing) {
+            setValueDate(Moment(new Date()).format('DD/MM/YYYY'))
+            setValueTime(Moment(new Date()).format('HH:mm:ss'));
+            clearOperation();
+            setIncidences(null);
+        }
+
+        if (paramIsEditing)
+            return;
+
+        if (typeSelected == TypesTransaction.Transference) {
+            setOperationDefault();
+            setValueConsolidated(true);
+        } else {
+            setValueConsolidated(false);
+            setValueCategory(0);
+            setValueDestPortfolio(0);
+        }
+        stepInput.current?.focus();
+    }, [typeSelected]);
 
     const getLists = async () => {
         setIsLoadingLists(true);
@@ -179,55 +227,10 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         }
     };
 
-    useEffect(() => {
-        const fetchData = async () => {
-            let user = await getUserByStorage()
-            setUser(user);
-        }
-        fetchData();
-        setIsEditing(paramIsEditing);
-        setTransactionInternalId(paramTransactionInternalId);
-
-        if (paramIsEditing) {
-            void loadDataSreen();
-        }
-        void getLists();
-
-        const tab = getCurrentStack(navigation);
-        setStack(tab);
-    }, [])
-
-    useEffect(() => {
-        if (!isLoadingLists && !isLoadingTransaction)
-            stepInput.current?.focus();
-    }, [isLoadingLists, isLoadingTransaction]);
-
-    useEffect(() => {
-        setMode('date');
-        if (!paramIsEditing) {
-            setValueDate(Moment(new Date()).format('DD/MM/YYYY'))
-            setValueTime(Moment(new Date()).format('HH:mm:ss'));
-            clearOperation();
-        }
-
-        if (paramIsEditing)
-            return;
-
-        if (typeSelected == TypesTransaction.Transference) {
-            setOperationDefault();
-            setValueConsolidated(true);
-        } else {
-            setValueConsolidated(false);
-            setValueCategory(0);
-            setValueDestPortfolio(0);
-        }
-        stepInput.current?.focus();
-    }, [typeSelected]);
-
     const validateRequiredFields = () => {
 
-        if (valueValue === 0) {
-            Alert.alert("Atenção!", "O valor deve ser informado.");
+        if (!Number.isFinite(valueValue) || valueValue <= 0) {
+            Alert.alert("Atenção!", "Informe um valor maior que zero.");
             return false;
         }
 
@@ -248,8 +251,19 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
             return false;
         }
 
+        if (!portfolios.some(item => item.Id === valuePortfolio)) {
+            Alert.alert("Atenção!", "A conta selecionada não foi encontrada.");
+            return false;
+        }
+
         if (valueDestPortfolio == 0 && typeSelected === TypesTransaction.Transference) {
             Alert.alert("Atenção!", "A conta de destino deve ser selecionada.");
+            return false;
+        }
+
+        if (typeSelected === TypesTransaction.Transference &&
+            !portfolios.some(item => item.Id === valueDestPortfolio)) {
+            Alert.alert("Atenção!", "A conta de destino selecionada não foi encontrada.");
             return false;
         }
 
@@ -261,12 +275,12 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         return true;
     }
 
-    const handleDateTimeClick = (showDate: boolean, mode: string) => {
+    const handleDateTimeClick = (showDate: boolean, mode: 'date' | 'time') => {
         setShowDate(showDate);
         setMode(mode);
     };
 
-    const onChangeDate = (event: Event, date?: Date) => {
+    const onChangeDate = (event: DateTimePickerEvent, date?: Date) => {
         setShowDate(false);
 
         const currentDate = date;
@@ -277,6 +291,16 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
             setValueTime(Moment(currentDate).local().format('HH:mm:ss'));
         }
     };
+
+    const generateIncidences = () => ensureTransactionImpacts(
+        incidences,
+        valueValue,
+        typeSelected,
+        portfolios.find(item => item.Id === valuePortfolio),
+        portfolios.find(item => item.Id === valueDestPortfolio),
+        transaction?.Portfolio,
+        transaction?.DestinationPortfolio
+    );
 
     const getTextValueStyle = () => {
         return [transactionCreateStyle.inputValue, (typeSelected == TypesTransaction.Revenue ?
@@ -310,7 +334,11 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
     const getButtonsSelectedBar = (): ButtonsSelectedProps[] => {
         let buttonsSelectedBar: ButtonsSelectedProps[] = [];
 
-        Object.values(constants.operationType).map(type => {
+        [
+            constants.operationType.revenue,
+            constants.operationType.expense,
+            constants.operationType.transfer
+        ].map(type => {
             buttonsSelectedBar.push({text: type.Name, value: type.Id});
         });
 
@@ -329,6 +357,9 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
     };
 
     const handleIncidenceClick = () => {
+        if (!validateRequiredFields())
+            return;
+
         let operationDTO = {} as I.Operation;
         operationDTO.InternalId = operation.InternalId;
         operationDTO.Name = valueDescription;
@@ -339,7 +370,8 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         transactionData.DataCriacao = toLocalDate(`${valueDate} ${valueTime}`);
         transactionData.Value = valueValue;
         transactionData.Portfolio = portfolios.find(x => x.Id === valuePortfolio);
-        transactionData.Impacts = incidences;
+        transactionData.Impacts = generateIncidences();
+        setIncidences(transactionData.Impacts);
 
         navigation.navigate("TransactionIncidence", {
             isEditing: true,
@@ -408,7 +440,9 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         transactionDTO.DestinationPortfolio = (valueDestPortfolio > 0) ? portfolios.find(x => x.Id === valueDestPortfolio) ?? null : null;
         transactionDTO.Operation = operationDTO;
         transactionDTO.ParentTransaction = null;
-        transactionDTO.Impacts = incidences;
+        const transactionImpacts = generateIncidences();
+        setIncidences(transactionImpacts);
+        transactionDTO.Impacts = transactionImpacts;
 
         let response: I.Response = {} as I.Response;
         if (isEditing)
@@ -419,6 +453,15 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            Toast.show({
+                type: 'success',
+                text1: isEditing
+                    ? 'Transação atualizada com sucesso.'
+                    : 'Transação cadastrada com sucesso.'
+            });
+        }
+
         if (route.params?.sourceScreen === "Home")
             validateSuccess(response, navigation, 'HomeHome');
         else
@@ -598,7 +641,7 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
                                                     text={"Vezes"}
                                                     isMoveText={false}
                                                     value={valueTimes?.toString() ?? ""}
-                                                    setValue={setValueTimes}
+                                                    setValue={value => setValueTimes(Number(value))}
                                                     width={"50%"}
                                                     editable={!isEditing}
                                                     //messageText={(valueTimes != 0) ? `Total: R$ ${(valueValue * valueTimes).toFixed(2)}` : ""}

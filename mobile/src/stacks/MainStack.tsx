@@ -42,6 +42,8 @@ export const HomeStack = () => (
         <Stack.Screen name="HomeHome" component={Home} />
         <Stack.Screen name="TransactionCreate" component={TransactionCreate}/>
         <Stack.Screen name="TransactionIncidence" component={TransactionIncidence}/>
+        <Stack.Screen name="CategoryCreate" component={CategoryCreate} />
+        <Stack.Screen name="AccountCreate" component={AccountCreate}/>
     </Stack.Navigator>
 );
 

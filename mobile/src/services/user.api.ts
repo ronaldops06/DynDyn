@@ -2,21 +2,12 @@ import {Alert} from "react-native";
 import * as I from "../interfaces/interfaces";
 import {post, postLogin, postParamQuery, postPasswordRecovery, postValidateUser} from "./api";
 import {validateLogin} from "./helper.api";
-import {Action, StatusHttp} from "../enums/enums";
+import {Action} from "../enums/enums";
 
-export const validateResponse = (action: Action, response: I.Response) => {
+export const validateResponse = (_action: Action, response: I.Response) => {
     if (!response.success) {
         Alert.alert("Erro!", response.error);
         return false;
-    }
-
-    if (response.status == StatusHttp.Created && action != Action.Get) {
-        if (action == Action.Post)
-            Alert.alert("Sucesso!", "Usuário alterado com sucesso.");
-        else if (action == Action.Put)
-            Alert.alert("Sucesso!", "Usuário atualizado com sucesso.");
-        else if (action == Action.Delete)
-            Alert.alert("Sucesso!", "Usuário excluído com sucesso.");
     }
 
     return true;

@@ -222,6 +222,7 @@ export interface TransactionImpact {
     ImpactType: number,
     OperationType: number,
     AppliedToValue: number,
+    IsOrigin: number,
     DataCriacao?: Date | null,
     DataAlteracao?: Date | null
 }

@@ -2,6 +2,7 @@ import React, {useState} from "react";
 import {Alert, SafeAreaView, ScrollView, TouchableOpacity, View} from 'react-native';
 import TextInput from "../../../../components/CustomTextInput";
 import Button from "../../../../components/Button";
+import {showSuccessToast} from "../../../../components/toast";
 import VisibilityOffIcon from "../../../../assets/visibility_off.svg";
 import VisibilityIcon from "../../../../assets/visibility.svg";
 import PrevIcon from "../../../../assets/nav_prev.svg";
@@ -72,6 +73,8 @@ const ChangePassword = ({navigation, route}) => {
         setLoading(false);
         
         validateLogin(response, navigation);
+        if (response.success)
+            showSuccessToast("Senha alterada com sucesso.");
         validateSuccess(response, navigation, 'UserAccount');
     };
 

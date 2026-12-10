@@ -18,7 +18,6 @@ import {Alert} from "react-native";
 import {existsTransactionRelationshipPortfolio} from "../repository/transaction.repository";
 import {selectTotalsByTreePortfolio} from "../repository/balance.repository";
 import {getUserLoginEncrypt} from "../utils";
-import {PortfolioAttribute} from "../interfaces/interfaces";
 import {selectAttributeById} from "../repository/attribute.repository";
 import {synchronizationAllAttribute} from "./attribute.controller";
 
@@ -170,12 +169,13 @@ export const alterPortfolio = async (portfolio: I.Portfolio): Promise<I.Response
     if (response && !response.isLogged)
         return response;
 
+    if (!response?.success || response.data == null)
+        return response;
+
     populateInternalFields(portfolio, response);
 
-    if (response.data !== null) {
-        let login = await getUserLoginEncrypt();
-        portfolio = await updatePortfolio(login, response.data);
-    }
+    let login = await getUserLoginEncrypt();
+    portfolio = await updatePortfolio(login, response.data);
 
     return response;
 }
@@ -190,8 +190,12 @@ const populateInternalFields = (portfolio: I.Portfolio, response: I.Response) =>
     if (portfolio.ParentPortfolio !== null)
         response.data.ParentPortfolio.InternalId = portfolio.ParentPortfolio?.InternalId;
 
-    for (const attribute: I.PortfolioAttribute of response.data.Attributes) {
-        let attributeSrc = portfolio.Attributes?.find(x => x.Attribute.Id === attribute.Attribute.Id);
+    for (const attribute of response.data.Attributes ?? []) {
+        const attributeSrc = portfolio.Attributes?.find(
+            item => item.Attribute.Id === attribute.Attribute.Id
+        );
+        if (!attributeSrc)
+            throw new Error(`Portfolio attribute ${attribute.Attribute.Id} was not found in the submitted portfolio.`);
         attribute.Attribute.InternalId = attributeSrc.Attribute.InternalId;
     }
 

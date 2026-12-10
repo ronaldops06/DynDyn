@@ -6,6 +6,7 @@ import TextInput from "../../../components/CustomTextInput";
 import ButtonSelectBar, {ButtonsSelectedProps} from "../../../components/ButtonSelectBar";
 import Select from "../../../components/Select";
 import {PageRegister} from "../../../components/Page";
+import {showSuccessToast} from "../../../components/toast";
 import CheckBox from "../../../components/CheckBox";
 
 import * as I from "../../../interfaces/interfaces";
@@ -123,6 +124,8 @@ const PortfolioCreate = ({navigation, route}: {navigation: any, route: any}) => 
                     onPress: async () => {
                         let response = await excludePortfolio(portfolioId, portfolioInternalId);
                         validateLogin(response, navigation);
+                        if (response.success)
+                            showSuccessToast("Conta excluída com sucesso.");
                         validateSuccess(response, navigation, sourceScreen);
                     }
                 }
@@ -171,6 +174,11 @@ const PortfolioCreate = ({navigation, route}: {navigation: any, route: any}) => 
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Conta atualizada com sucesso."
+                : "Conta cadastrada com sucesso.");
+        }
         validateSuccess(response, navigation, sourceScreen, reference);
     };
 

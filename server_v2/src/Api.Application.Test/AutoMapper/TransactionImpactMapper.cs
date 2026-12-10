@@ -17,19 +17,22 @@ namespace Api.Application.Test.AutoMapper
             var transactionImpactRequestDto = new TransactionImpactRequestDto()
             {
                 Id = 1,
-                AppliedToValue = true
+                AppliedToValue = true,
+                IsOrigin = true
             };
 
             //Dto -> Model
             var model = Mapper.Map<TransactionImpactModel>(transactionImpactRequestDto);
             Assert.Equal(model.Id, transactionImpactRequestDto.Id);
             Assert.True(model.AppliedToValue);
+            Assert.True(model.IsOrigin);
             //
 
             //Model -> DtoResult
             var transactionImpactResponseDto = Mapper.Map<TransactionImpactResponseDto>(model);
             Assert.Equal(transactionImpactResponseDto.Id, model.Id);
             Assert.True(transactionImpactResponseDto.AppliedToValue);
+            Assert.True(transactionImpactResponseDto.IsOrigin);
             //
         }
 

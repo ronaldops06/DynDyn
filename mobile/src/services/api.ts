@@ -109,7 +109,7 @@ export const get = async (path: string): Promise<I.Response> => {
     let api = await getApiInstance();
     
     await api.get(path, {
-        headers: { 'Authorization': 'Bearer ' + token ?? "" }
+        headers: { 'Authorization': `Bearer ${token ?? ""}` }
     }).then(response => {
         responseRequest.data = response.data;
         responseRequest.status = response.data.status;
@@ -146,7 +146,7 @@ export const post = async (path: string, data?: any) => {
     
     let api = await getApiInstance();
     await api.post(path, data, {
-        headers: { 'Authorization': 'Bearer ' + token ?? "" }
+        headers: { 'Authorization': `Bearer ${token ?? ""}` }
     }).then(response => {
         responseRequest.data = response.data;
         responseRequest.status = response.status;
@@ -175,7 +175,7 @@ export const postParamQuery = async (path: string): Promise<I.Response> => {
     let token = await getToken();
     let api = await getApiInstance();
     await api.post(path, null, {
-        headers: {'Authorization': 'Bearer ' + token ?? ""}
+        headers: {'Authorization': `Bearer ${token ?? ""}`}
     }).then(response => {
         dataResponse.data = response.data;
         dataResponse.success = true;
@@ -205,7 +205,7 @@ export const put = async (path: string, data: any) => {
 
     let api = await getApiInstance();
     await api.put(path, data, {
-        headers: { 'Authorization': 'Bearer ' + token ?? "" }
+        headers: { 'Authorization': `Bearer ${token ?? ""}` }
     }).then(response => {
         responseRequest.data = response.data;
         responseRequest.status = response.status;
@@ -235,7 +235,7 @@ export const del = async (path: string) => {
 
     let api = await getApiInstance();
     await api.delete(path, {
-        headers: { 'Authorization': 'Bearer ' + token ?? "" }
+        headers: { 'Authorization': `Bearer ${token ?? ""}` }
     }).then(response => {
         responseRequest.data = response.data;
         responseRequest.status = response.data.status;
