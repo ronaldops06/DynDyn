@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {Alert, TextInput, TouchableOpacity, View} from "react-native";
 import BottomModal from "../../../components/BottomModal";
+import {showSuccessToast} from "../../../components/toast";
 import OperationRoleItem from "./OperationRoleItem";
 import CustomScroll from "../../../components/CustomScroll";
 import PlusIcon from "../../../assets/plus.svg"
@@ -94,6 +95,11 @@ const OperationRoleModal = (props: OperationRoleProps) => {
         setLoading(false);
 
         validateLogin(response, props.navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Papel de operação atualizado com sucesso."
+                : "Papel de operação cadastrado com sucesso.");
+        }
 
         clearEditing();
 
@@ -120,6 +126,7 @@ const OperationRoleModal = (props: OperationRoleProps) => {
                 validateLogin(response, props.navigation);
                 
                 if (response.success) {
+                    showSuccessToast("Papel de operação excluído com sucesso.");
                     setPageNumber(1);
                     setOperationsRoles([]);
                 }

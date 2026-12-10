@@ -17,6 +17,7 @@ import {initBackgroundFetch} from "./src/background/background.fetch";
 import crashlytics from '@react-native-firebase/crashlytics';
 import { createTableOperationRole} from "./src/repository/operation.role.repository";
 import {createTableTotalizerRole} from "./src/repository/totalizer.role.repository";
+import Toast from 'react-native-toast-message';
 
 const App = () => {
   
@@ -85,6 +86,7 @@ const App = () => {
             </ThemeContextProvider>
           </NavigationContainer>
         </UserContextProvider>
+        <Toast />
       </ErrorBoundary>
   )
 }

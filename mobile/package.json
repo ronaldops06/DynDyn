@@ -10,7 +10,6 @@
     "test": "jest"
   },
   "dependencies": {
-    "react-native-file-access": "4.0.3",
     "@gorhom/bottom-sheet": "^5.2.14",
     "@notifee/react-native": "9.1.8",
     "@react-native-async-storage/async-storage": "3.1.1",
@@ -41,6 +40,7 @@
     "react-native-biometrics": "3.0.1",
     "react-native-currency-input": "^1.1.1",
     "react-native-device-info": "15.0.2",
+    "react-native-file-access": "4.0.3",
     "react-native-gesture-handler": "2.32.0",
     "react-native-keychain": "10.0.0",
     "react-native-markdown-display": "^7.0.2",
@@ -52,6 +52,7 @@
     "react-native-sqlite-storage": "6.0.1",
     "react-native-svg": "15.15.5",
     "react-native-svg-transformer": "1.5.3",
+    "react-native-toast-message": "^2.5.2",
     "reflect-metadata": "^0.2.2",
     "styled-components": "6.1.17",
     "victory-native": "^37.3.6"

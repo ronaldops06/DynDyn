@@ -4,6 +4,7 @@ import {useFocusEffect} from '@react-navigation/native';
 import _ from 'lodash';
 import CustomScroll from "../../components/CustomScroll";
 import {PageProcess} from "../../components/Page";
+import {showSuccessToast} from "../../components/toast";
 import {constants as pageConstants} from "../../components/Page/constants";
 import NavNextIcon from '../../assets/nav_next.svg';
 import NavPrevIcon from '../../assets/nav_prev.svg';
@@ -287,6 +288,8 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
                         var response = await executeRecurringTransaction(mountDateInicio);
 
                         validateLogin(response, navigation);
+                        if (response.success)
+                            showSuccessToast("Transações recorrentes e parcelas geradas com sucesso.");
 
                         setTransactions([]);
                     }
@@ -350,6 +353,7 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
                 validateLogin(response, navigation);
 
                 if (response.success) {
+                    showSuccessToast("Transação excluída com sucesso.");
                     setIsLoadInternal(true);
                     setTransactions([]);
                 }

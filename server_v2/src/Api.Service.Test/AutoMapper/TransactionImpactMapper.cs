@@ -17,6 +17,7 @@ namespace Api.Service.Test.AutoMapper
             {
                 Id = 2,
                 AppliedToValue = true,
+                IsOrigin = true,
                 //
             };
 
@@ -24,6 +25,7 @@ namespace Api.Service.Test.AutoMapper
             var entity = Mapper.Map<TransactionImpactEntity>(model);
             Assert.Equal(entity.Id, model.Id);
             Assert.True(entity.AppliedToValue);
+            Assert.True(entity.IsOrigin);
             //
 
 
@@ -31,6 +33,7 @@ namespace Api.Service.Test.AutoMapper
             var transactionImpactModel = Mapper.Map<TransactionImpactModel>(entity);
             Assert.Equal(transactionImpactModel.Id, entity.Id);
             Assert.True(transactionImpactModel.AppliedToValue);
+            Assert.True(transactionImpactModel.IsOrigin);
             //
 
         }

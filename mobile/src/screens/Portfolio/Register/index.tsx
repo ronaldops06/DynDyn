@@ -7,6 +7,7 @@ import Select from "../../../components/Select";
 import TextArea from "../../../components/TextArea";
 import DateTimeInput from "../../../components/DateTimeInput";
 import {PageSpecial} from "../../../components/Page";
+import {showSuccessToast} from "../../../components/toast";
 import ButtonSelectBar, {ButtonsSelectedProps} from "../../../components/ButtonSelectBar";
 import Button from "../../../components/Button";
 import AuxiliaryButton from "../../../components/AuxiliaryButton";
@@ -162,6 +163,8 @@ const PortfolioRegister = ({navigation, route}: any) => {
             async () => {
                 let response = await excludePortfolio(portfolioId, portfolioInternalId);
                 validateLogin(response, navigation);
+                if (response.success)
+                    showSuccessToast("Portfólio excluído com sucesso.");
                 validateSuccess(response, navigation, sourceScreen);
             }
         );
@@ -205,6 +208,11 @@ const PortfolioRegister = ({navigation, route}: any) => {
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Portfólio atualizado com sucesso."
+                : "Portfólio cadastrado com sucesso.");
+        }
         validateSuccess(response, navigation, sourceScreen, reference);
     };
 

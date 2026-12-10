@@ -22,6 +22,7 @@ import {useTheme} from '../../../contexts/ThemeContext';
 import {getStyleCadastro} from "../../../styles/styles.cadastro";
 import {getOperationCreateStyle} from "./styles";
 import {PageRegister} from "../../../components/Page";
+import {showSuccessToast} from "../../../components/toast";
 
 const OperationCreate = ({navigation, route}: {navigation: any, route: any}) => {
     const {theme} = useTheme();
@@ -100,6 +101,8 @@ const OperationCreate = ({navigation, route}: {navigation: any, route: any}) => 
             async () => {
                 let response = await excludeOperation(operationId, operationInternalId);
                 validateLogin(response, navigation);
+                if (response.success)
+                    showSuccessToast("Operação excluída com sucesso.");
                 validateSuccess(response, navigation, 'OperationHome');
             }
         );
@@ -158,6 +161,11 @@ const OperationCreate = ({navigation, route}: {navigation: any, route: any}) => 
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Operação atualizada com sucesso."
+                : "Operação cadastrada com sucesso.");
+        }
         validateSuccess(response, navigation, 'OperationHome');
     };
 

@@ -41,5 +41,10 @@ namespace Api.Domain.Dtos.Transaction
         /// Indica se o impacto é aplicado ao saldo do portfólio.
         /// </summary>
         public bool AppliedToValue { get; set; }
+
+        /// <summary>
+        /// Indica se o portfólio impactado é a origem da transação.
+        /// </summary>
+        public bool IsOrigin { get; set; }
     }
 }

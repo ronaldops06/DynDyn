@@ -18,6 +18,7 @@ import {useTheme} from '../../contexts/ThemeContext.tsx'
 import {constants as pageConstants} from "../../components/Page/constants";
 import {PageProcess} from "../../components/Page";
 import CustomScroll from "../../components/CustomScroll";
+import {showSuccessToast} from "../../components/toast";
 import OperationRoleItem from "./OperationRoleItem";
 import {constants} from "../../constants";
 import {getStyle} from "../../styles/styles.ts";
@@ -133,6 +134,7 @@ const OperationRole = ({navigation, route}) => {
                         validateLogin(response, navigation);
 
                         if (response.success) {
+                            showSuccessToast("Papel de operação excluído com sucesso.");
                             setIsLoadInternal(true);
                             setOperationsRoles([]);
                         }

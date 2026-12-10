@@ -23,6 +23,7 @@ import {constants} from "../../../../constants";
 import SwipeItem from "../../../../components/SwipeItem";
 import {loadTransactionsByOperationInternalId} from "../../../../controller/transaction.controller";
 import {CustomAlert} from "../../../../components/CustomAlert";
+import {findTransactionImpactIndex, getDeductionTypeByOperationType} from "../../transaction-utils";
 
 const TransactionIncidence = ({navigation, route}: { navigation: any, route: any }) => {
     const {theme} = useTheme();
@@ -67,13 +68,13 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
 
     useEffect(() => {
         if (transactionData) {
-            if (totalAbatimentos === transactionData.Value) {
+            if (Math.round(totalAbatimentos * 100) === Math.round(transactionData.Value * 100)) {
                 setResumoBalanceado(true);
             } else {
                 setResumoBalanceado(false);
             }
         }
-    }, [totalAbatimentos]);
+    }, [totalAbatimentos, transactionData?.Value]);
 
     const loadTransactionDetails = async (transaction: Transaction) => {
         setLoading(true);
@@ -87,54 +88,58 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
         }
     };
 
-    const getDeductionTypeByOperationType = (operationType: number) => {
-        if (operationType === constants.operationType.revenue.Id) {
-            return constants.transactionImpactOperationType.addition;
-        } else if (operationType === constants.operationType.expense.Id) {
-            return constants.transactionImpactOperationType.subtraction;
-        }
-    }
-
     const sum = (prev: number, next: number) => {
         return prev + next;
     }
 
     const loadTransactionDeduction = () => {
-        let deductionsAux: TransactionImpact[] = transactionData?.Impacts?.filter(x => x.ImpactType === constants.transactionImpactType.deduction.Id);
-        if (deductionsAux?.length ?? 0 === 0) {
-            let deductionAux: TransactionImpact = {
-                InternalId: 0,
-                Id: 0,
-                Value: transactionData.Value,
-                Portfolio: transactionData.Portfolio,
-                PortfolioAttribute: null,
-                ImpactType: constants.transactionImpactType.deduction.Id,
-                OperationType: getDeductionTypeByOperationType(transactionData.Operation.Type).Id,
-                AppliedToValue: 0
-            };
-            deductionsAux = [] as TransactionImpact[];
-            deductionsAux.push(deductionAux);
-        }
+        const deductionsAux = (transactionData.Impacts ?? [])
+            .filter(x => x.ImpactType === constants.transactionImpactType.deduction.Id);
         setDeductions(deductionsAux);
-        let total = deductionsAux.map(item => item.Value).reduce(sum);
+        const total = deductionsAux.reduce((current, item) => current + item.Value, 0);
         setTotalAbatimentos(total);
     }
     
     const loadTransactionIncidence = () => {
-        let incidenceAux: TransactionImpact[] = transactionData?.Impacts?.filter(x => x.ImpactType === constants.transactionImpactType.incidence.Id);
-        setImpacts(incidenceAux ?? []);
+        const incidenceAux = (transactionData.Impacts ?? [])
+            .filter(x => x.ImpactType === constants.transactionImpactType.incidence.Id);
+        setImpacts(incidenceAux);
     }
 
     const getDescriptionOperationType = (operationTypeId: number) => {
-        return Object.values(constants.transactionImpactOperationType).find(x => x.Id === operationTypeId).Name;
+        const operationType = operationTypeId === constants.transactionImpactOperationType.addition.Id
+            ? constants.transactionImpactOperationType.addition
+            : operationTypeId === constants.transactionImpactOperationType.subtraction.Id
+                ? constants.transactionImpactOperationType.subtraction
+                : null;
+        if (!operationType)
+            throw new Error(`Unknown transaction impact operation type: ${operationTypeId}`);
+
+        return operationType.Name;
     }
 
     const getDescriptionImpactType = (impactTypeId: number) => {
-        return Object.values(constants.transactionImpactType).find(x => x.Id === impactTypeId).Name;
+        const impactType = impactTypeId === constants.transactionImpactType.deduction.Id
+            ? constants.transactionImpactType.deduction
+            : impactTypeId === constants.transactionImpactType.incidence.Id
+                ? constants.transactionImpactType.incidence
+                : null;
+        if (!impactType)
+            throw new Error(`Unknown transaction impact type: ${impactTypeId}`);
+
+        return impactType.Name;
     }
 
     const getPortfolioTypeById = (portfolioTypeId: number) => {
-        return Object.values(constants.portfolioType)?.find(item => item.Id === portfolioTypeId)?.Name;
+        const portfolioType = portfolioTypeId === constants.portfolioType.ativo.Id
+            ? constants.portfolioType.ativo
+            : portfolioTypeId === constants.portfolioType.passivo.Id
+                ? constants.portfolioType.passivo
+                : null;
+        if (!portfolioType)
+            throw new Error(`Unknown portfolio type: ${portfolioTypeId}`);
+
+        return portfolioType.Name;
     }
 
     const handleBackClick = () => {
@@ -142,7 +147,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     };
 
     const handleAddDeduction = () => {
-        setOperationTypeSelected(getDeductionTypeByOperationType(transactionData.Operation.Type));
+        setOperationTypeSelected(getDeductionTypeByOperationType(transactionData.Operation.Type).Id);
         setImpactTypeSelected(constants.transactionImpactType.deduction.Id);
         setShowModalIncidence(true);
     };
@@ -161,7 +166,12 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     };
     
     const applyReuseConfiguration = () => {
-        let updated = lastTransaction.Impacts?.filter(x => x.ImpactType === constants.transactionImpactType.deduction.Id);
+        const currentOriginDeductions = deductions.filter(item => item.IsOrigin === 1);
+        const reusedDeductions = (lastTransaction.Impacts ?? []).filter(item =>
+            item.ImpactType === constants.transactionImpactType.deduction.Id &&
+            item.IsOrigin !== 1
+        );
+        const updated = [...currentOriginDeductions, ...reusedDeductions];
         setDeductions(updated);
         
         if (updated?.length > 0) {
@@ -171,7 +181,12 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
             setTotalAbatimentos(0.00);
         }
         
-        setImpacts(lastTransaction.Impacts?.filter(x => x.ImpactType === constants.transactionImpactType.incidence.Id));
+        const currentOriginImpacts = impacts.filter(item => item.IsOrigin === 1);
+        const reusedImpacts = (lastTransaction.Impacts ?? []).filter(item =>
+            item.ImpactType === constants.transactionImpactType.incidence.Id &&
+            item.IsOrigin !== 1
+        );
+        setImpacts([...currentOriginImpacts, ...reusedImpacts]);
     }
 
     const handleViewOtherTransactions = () => {
@@ -183,7 +198,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     };
 
     const handleClickDeduction = (item: I.TransactionImpact) => {
-        setOperationTypeSelected(getDeductionTypeByOperationType(transactionData.Operation.Type));
+        setOperationTypeSelected(getDeductionTypeByOperationType(transactionData.Operation.Type).Id);
         setImpactTypeSelected(constants.transactionImpactType.deduction.Id);
         setIsEditingIncidence(true);
         setTransactionIncidenceSelected(item);
@@ -198,6 +213,15 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     }
 
     const saveTransactionDeduction = (item: I.TransactionImpact) => {
+        const existingOriginDeduction = deductions.find(deduction =>
+            deduction.IsOrigin === 1 &&
+            deduction.Portfolio.InternalId === item.Portfolio.InternalId
+        );
+        if (existingOriginDeduction &&
+            existingOriginDeduction !== transactionImpactSelected) {
+            Alert.alert("Atenção!", "O abatimento de origem não pode ser substituído.");
+            return;
+        }
 
         setDeductions(current => {
             const index = current.findIndex(x => x.Portfolio.InternalId === item.Portfolio.InternalId);
@@ -218,9 +242,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
 
     const saveTransactionImpact = (item: I.TransactionImpact) => {
         setImpacts(current => {
-            const index = current.findIndex(x => item.PortfolioAttribute
-                ? x.PortfolioAttribute?.Attribute.InternalId === item.PortfolioAttribute.Attribute.InternalId
-                : !x.PortfolioAttribute && x.Portfolio.InternalId === item.Portfolio.InternalId);
+            const index = findTransactionImpactIndex(current, item, transactionImpactSelected);
             const updated = [...current];
 
             if (index >= 0) {
@@ -244,6 +266,9 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     }
 
     const deleteTransactionDeduction = (item: I.TransactionImpact) => {
+        if (item.IsOrigin === 1)
+            return;
+
         setDeductions(current => {
             const index = current.findIndex(x => x.Portfolio.InternalId === item.Portfolio.InternalId);
 
@@ -251,11 +276,16 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
                 return current;
             }
 
-            return current.filter((_, currentIndex) => currentIndex !== index);
+            const updated = current.filter((_, currentIndex) => currentIndex !== index);
+            setTotalAbatimentos(updated.reduce((total, deduction) => total + deduction.Value, 0));
+            return updated;
         });
     }
 
     const deleteTransactionImpact = (item: I.TransactionImpact) => {
+        if (item.IsOrigin === 1)
+            return;
+
         setImpacts(current => {
             const index = current.findIndex(x => item.PortfolioAttribute
                 ? x.PortfolioAttribute?.Attribute.InternalId === item.PortfolioAttribute.Attribute.InternalId
@@ -272,8 +302,24 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     const handleSave = async () => {
         setLoading(true);
         try {
-            if (!resumoBalanceado) {
+            const totalDeductionsInCents = Math.round(
+                deductions.reduce((total, item) => total + item.Value, 0) * 100
+            );
+            if (totalDeductionsInCents !== Math.round(transactionData.Value * 100)) {
                 Alert.alert("Atenção!", "Os abatimentos devem ser iguais ao valor da transação");
+                setLoading(false);
+                return;
+            }
+
+            const totalImpactsInCents = Math.round(
+                impacts.reduce((total, item) => total + item.Value, 0) * 100
+            );
+
+            if (totalImpactsInCents > Math.round(transactionData.Value * 100)) {
+                Alert.alert(
+                    "Atenção!",
+                    "A soma dos impactos não pode ser maior que o valor da transação."
+                );
                 setLoading(false);
                 return;
             }
@@ -371,6 +417,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
                                     key={item.Portfolio.Id + "_" + index.toString()}
                                     onPress={() => handleClickDeduction(item)}
                                     onSwipeLeft={() => deleteTransactionDeduction(item)}
+                                    disableSwipeLeft={item.IsOrigin === 1}
                                 >
                                     <View style={incidenceStyle.impactInfo}>
                                         <Text style={incidenceStyle.impactMain}>{item.Portfolio.Name}</Text>
@@ -445,6 +492,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
                                     key={index.toString()}
                                     onPress={() => handleClickImpact(item)}
                                     onSwipeLeft={() => deleteTransactionImpact(item)}
+                                    disableSwipeLeft={item.IsOrigin === 1}
                                 >
                                     <View style={incidenceStyle.impactInfo}>
                                         <Text style={incidenceStyle.impactMain}>{item.Portfolio.Name}</Text>
@@ -459,7 +507,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
                                         <Text
                                             style={incidenceStyle.impactSecondary}>{getPortfolioTypeById(item.Portfolio.Type)}</Text>
                                         <Text
-                                            style={incidenceStyle.impactMain}>{item.PortfolioAttribute?.Attribute.Name ?? item.Portfolio.Name}</Text>
+                                            style={incidenceStyle.impactMain}>{item.PortfolioAttribute?.Attribute.Name ?? 'Saldo Geral'}</Text>
                                         <Text style={incidenceStyle.impactAmount}>{`R$ ${item.Value.toFixed(2)}`}</Text>
                                     </View>
                                 </SwipeItem>
@@ -472,7 +520,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
 
                 <View style={incidenceStyle.buttonsContainer}>
                     <Button
-                        label={"Salvar"}
+                        label={"Concluir"}
                         onPress={handleSave}
                         loading={loading}
                         disabled={loading}
@@ -489,6 +537,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
                 impacts={constants.transactionImpactType.deduction.Id === impactTypeSelected ? deductions : impacts}
                 transactionValue={transactionData?.Value ?? 0}
                 operationType={operationTypeSelected}
+                originPortfolioId={transactionData?.Portfolio?.Id}
             />
         </PageSpecial>
     );

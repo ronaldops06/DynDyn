@@ -81,8 +81,8 @@ namespace Api.Data.Repository
                             target.Attribute = source.Attribute;
                             target.AttributeOption = source.AttributeOption;
                             target.AttributeOptionId = source.AttributeOptionId;
-                            target.Portfolio = source.Portfolio;
-                            target.PortfolioId = source.PortfolioId;
+                            target.Portfolio = portfolio;
+                            target.PortfolioId = portfolio.Id;
                             target.AttributeId = source.AttributeId;
                             target.Status = source.Status;
                             target.DataCriacao = source.DataCriacao;
@@ -98,6 +98,8 @@ namespace Api.Data.Repository
                 var add = item.Attributes?.FindAll(i => !existIds.Contains(i.AttributeId));
                 foreach (var attribute in add)
                 {
+                    attribute.Portfolio = portfolio;
+                    attribute.PortfolioId = portfolio.Id;
                     attribute.DataCriacao = item.DataCriacao ?? DateTime.Now;
                     attribute.DataAlteracao = item.DataAlteracao ?? DateTime.Now;
                 }

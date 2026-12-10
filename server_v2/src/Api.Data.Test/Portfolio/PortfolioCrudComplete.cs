@@ -82,6 +82,15 @@ namespace Api.Data.Test.Portfolio
                 AplicaTesteCampos(parentPortfolioEntity, _parentPortfolioCreated);
                 Assert.True(_parentPortfolioCreated.Id > 0);
 
+                var attribute = await new AttributeRepository(context).InsertAsync(new AttributeEntity
+                {
+                    Name = "Saldo",
+                    DataType = AttributeDataType.Number,
+                    Status = StatusType.Ativo,
+                    UserId = userCreated.Id,
+                    Options = new List<AttributeOptionEntity>()
+                });
+
                 PortfolioEntity portfolioEntity = new PortfolioEntity()
                 {
                     Name = "Cash",
@@ -94,13 +103,26 @@ namespace Api.Data.Test.Portfolio
                     ParentPortfolioId = parentPortfolioEntity.Id,
                     ParentPortfolio = parentPortfolioEntity,
                     UserId = userCreated.Id,
-                    User = userCreated
+                    User = userCreated,
+                    Attributes = new List<PortfolioAttributeEntity>
+                    {
+                        new()
+                        {
+                            AttributeId = attribute.Id,
+                            ActionType = AttributeActionType.Informed,
+                            Status = StatusType.Ativo,
+                            UserId = userCreated.Id,
+                            ValueNumber = 100
+                        }
+                    }
                 };
 
                 var _registroCriado = await _repositorio.InsertAsync(portfolioEntity);
                 AplicaTesteCampos(portfolioEntity, _registroCriado);
                 Assert.True(_registroCriado.Id > 0);
 
+                portfolioEntity.Attributes.Single().PortfolioId = 0;
+                portfolioEntity.Attributes.Single().Portfolio = null;
                 portfolioEntity.Status = StatusType.Inativo;
 
                 var _registroAtualizado = await _repositorio.UpdateAsync(portfolioEntity);
@@ -111,6 +133,7 @@ namespace Api.Data.Test.Portfolio
 
                 var _registroSelecionado = await _repositorio.SelectByIdAsync(userCreated.Id, _registroAtualizado.Id);
                 AplicaTesteCampos(portfolioEntity, _registroSelecionado);
+                Assert.Equal(_registroAtualizado.Id, Assert.Single(_registroSelecionado.Attributes).PortfolioId);
 
                 var _todosRegistros = await _repositorio.SelectAsync(userCreated.Id);
                 Assert.NotNull(_todosRegistros);

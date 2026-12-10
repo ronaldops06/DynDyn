@@ -10,7 +10,6 @@ import {SelectItemRow} from "../../../../components/Select/SelectItem";
 import * as I from "../../../../interfaces/interfaces";
 import {constants} from "../../../../constants";
 import {loadAllPortfolio} from "../../../../controller/portfolio.controller";
-import {getDate} from "../../../../utils";
 
 import {useTheme} from "../../../../contexts/ThemeContext";
 import {getStyleCadastro} from "../../../../styles/styles.cadastro";
@@ -26,12 +25,14 @@ interface TransactionImpactModalProps {
     impacts: I.TransactionImpact[];
     transactionValue: number;
     operationType?: number | null;
+    originPortfolioId?: number;
 }
 
 const TransactionImpactModal = (props: TransactionImpactModalProps) => {
     const {theme} = useTheme();
     const styleCadastro = getStyleCadastro(theme);
     const transactionImpactModalStyle = getTransactionImpactModalStyle(theme);
+    const isOrigin = props.transactionImpact?.IsOrigin === 1;
 
     const [loading, setLoading] = useState(false);
     const [portfolios, setPortfolios] = useState<I.Portfolio[]>([]);
@@ -87,11 +88,17 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
     };
 
     const handlePortfolioChange = (id: number) => {
+        if (isOrigin)
+            return;
+
         setPortfolioId(id);
         setPortfolioAttributeId(0);
     };
 
     const handleAppliedToValueChange = (value: boolean) => {
+        if (isOrigin)
+            return;
+
         setAppliedToValue(value);
         if (value) {
             setPortfolioAttributeId(0);
@@ -103,12 +110,29 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
         const portfolioAttribute = getPortfolioAttributes().find(
             item => item.Id === portfolioAttributeId
         );
+        const isDeduction = props.impactType === constants.transactionImpactType.deduction.Id;
 
-        if (props.impactType === constants.transactionImpactType.incidence.Id) {
-            if (!portfolio || (!appliedToValue && !portfolioAttribute)) {
+        if (isOrigin && (
+            portfolio?.Id !== props.transactionImpact?.Portfolio.Id ||
+            (appliedToValue ? 1 : 0) !== props.transactionImpact?.AppliedToValue
+        )) {
+            Alert.alert(
+                "Atenção!",
+                "O patrimônio e a aplicação ao saldo não podem ser alterados neste impacto."
+            );
+            return;
+        }
+
+        if (!portfolio) {
+            Alert.alert("Atenção!", "Selecione um patrimônio.");
+            return;
+        }
+
+        if (!isDeduction) {
+            if (!appliedToValue && !portfolioAttribute) {
                 Alert.alert(
                     "Atenção!",
-                    appliedToValue ? "Selecione um patrimônio." : "Selecione um patrimônio e um campo."
+                    "Selecione um patrimônio e um campo numérico."
                 );
                 return;
             }
@@ -142,17 +166,19 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
             }
         }
 
-        const now = getDate();
         props.addTransactionImpact({
             ...props.transactionImpact,
             InternalId: props.transactionImpact?.InternalId ?? 0,
             Id: props.transactionImpact?.Id ?? 0,
             Value: value,
-            Portfolio: portfolio,
-            PortfolioAttribute: portfolioAttribute ?? null,
+            Portfolio: isOrigin ? props.transactionImpact?.Portfolio ?? portfolio : portfolio,
+            PortfolioAttribute: isDeduction ? null : portfolioAttribute ?? null,
             ImpactType: props.impactType,
             OperationType: props.operationType ?? operationType,
-            AppliedToValue: appliedToValue ? 1 : 0
+            AppliedToValue: isOrigin
+                ? props.transactionImpact?.AppliedToValue ?? 0
+                : isDeduction || appliedToValue ? 1 : 0,
+            IsOrigin: isOrigin || portfolio.Id === props.originPortfolioId ? 1 : 0
         });
         props.setShow(false);
     };
@@ -188,15 +214,17 @@ const TransactionImpactModal = (props: TransactionImpactModalProps) => {
                                 value={portfolioId}
                                 setValue={handlePortfolioChange}
                                 data={portfolios}
+                                disabled={isOrigin}
                             />
                         </View>
                         {props.impactType === constants.transactionImpactType.incidence.Id &&
                             <>
                                 <View style={styleCadastro.areaField}>
                                     <CheckBox
-                                        label="Aplicar ao saldo"
+                                        label="itAplicar ao saldo"
                                         value={appliedToValue}
                                         onValueChange={handleAppliedToValueChange}
+                                        disabled={isOrigin}
                                     />
                                 </View>
                                 <View style={styleCadastro.areaField}>

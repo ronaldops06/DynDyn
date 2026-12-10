@@ -2,7 +2,7 @@ import * as I from '../interfaces/interfaces';
 import {DashboardItem} from '../interfaces/interfaces';
 import {loadSynchronizationByCreationsDateAndOperation, setLastSynchronization} from "./synchronization.controller";
 import {constants} from "../constants";
-import {loadInternalPortfolio} from "./portfolio.controller";
+import {alterPortfolio, loadInternalPortfolio} from "./portfolio.controller";
 import {
     deleteInternalBalance,
     deleteInternalBalanceByExternalId,
@@ -14,9 +14,14 @@ import {
     selectDashboardBalanceGroupByMonth,
     updateBalance
 } from "../repository/balance.repository";
+import {openDatabase} from "../repository/database";
+import {
+    selectPortfolioByInternalId,
+    updatePortfolioAttribute
+} from "../repository/portfolio.repository";
 import {deleteBalance, getBalances, postBalance, putBalance} from "../services/balance.api";
 import moment from "moment/moment";
-import {getUserLoginEncrypt} from "../utils";
+import {getDate, getUserLoginEncrypt} from "../utils";
 
 export const loadDashboardBalanceGroupByMonth = async (year: number, month: number): Promise<DashboardItem[]> => {
     let login = await getUserLoginEncrypt();
@@ -135,80 +140,260 @@ export const excludeBalance = async (balanceId: number, balanceInternalId: numbe
 export const validateNeedRecalculate = (sourceTransaction: I.Transaction | null, destTransaction: I.Transaction | null): boolean => {
     if (sourceTransaction === null || destTransaction === null)
         return true;
-    
-    if (sourceTransaction.Value !== destTransaction.Value)
+
+    if (sourceTransaction.Operation.Type !== destTransaction.Operation.Type)
         return true;
-    
-    if (sourceTransaction.Operation.Id !== destTransaction.Operation.Id)
-        return true;
-    
+
     if (sourceTransaction.Operation.Salary !== destTransaction.Operation.Salary)
-        return true;
-
-    if (sourceTransaction.Portfolio.Id !== destTransaction.Portfolio.Id)
-        return true;
-
-    if (sourceTransaction.DestinationPortfolio?.Id !== destTransaction.DestinationPortfolio?.Id)
-        return true;
-
-    if (sourceTransaction.DataCriacao !== destTransaction.DataCriacao)
         return true;
 
     if (sourceTransaction.Consolidated !== destTransaction.Consolidated)
         return true;
-    
-    return false;
+
+    if (moment(sourceTransaction.DataCriacao).valueOf() !== moment(destTransaction.DataCriacao).valueOf())
+        return true;
+
+    return JSON.stringify(getImpactSignatures(sourceTransaction)) !==
+        JSON.stringify(getImpactSignatures(destTransaction));
 }
 
-export const calculateBalanceByTransactionFromUpdate = async (sourceTransaction: I.Transaction | null, destTransaction: I.Transaction | null) => {
-    
-    if (!validateNeedRecalculate(sourceTransaction, destTransaction))
+const getImpactSignatures = (transaction: I.Transaction): string[] =>
+    (transaction.Impacts ?? [])
+        .map(impact => JSON.stringify([
+            impact.ImpactType,
+            impact.OperationType,
+            impact.Value,
+            impact.AppliedToValue,
+            impact.IsOrigin,
+            impact.Portfolio?.Id ?? impact.Portfolio?.InternalId,
+            impact.PortfolioAttribute?.Id ?? impact.PortfolioAttribute?.InternalId
+        ]))
+        .sort();
+
+type PortfolioAttributeDelta = {
+    portfolioInternalId: number;
+    portfolioAttributeInternalId: number;
+    delta: number;
+};
+
+// Legacy deductions had no attribute target and must retain their balance effect.
+const isBalanceImpact = (impact: I.TransactionImpact): boolean =>
+    impact.AppliedToValue === 1 ||
+    (impact.ImpactType === constants.transactionImpactType.deduction.Id &&
+        impact.AppliedToValue === 0 &&
+        impact.PortfolioAttribute == null);
+
+const validateTransactionImpacts = (transaction: I.Transaction): void => {
+    for (const impact of transaction.Impacts ?? []) {
+        if (!impact.Portfolio?.InternalId)
+            throw new Error(`Impact ${impact.Id} has no locally persisted portfolio.`);
+
+        if (!Number.isFinite(impact.Value) || impact.Value < 0)
+            throw new Error(`Impact ${impact.Id} has an invalid value.`);
+
+        if (impact.OperationType !== constants.transactionImpactOperationType.addition.Id &&
+            impact.OperationType !== constants.transactionImpactOperationType.subtraction.Id)
+            throw new Error(`Impact ${impact.Id} has an invalid operation type.`);
+
+        if (impact.AppliedToValue !== 0 && impact.AppliedToValue !== 1)
+            throw new Error(`Impact ${impact.Id} has an invalid AppliedToValue flag.`);
+
+        if (impact.AppliedToValue === 0 && !isBalanceImpact(impact)) {
+            const portfolioAttribute = impact.Portfolio.Attributes?.find(
+                item => item.InternalId === impact.PortfolioAttribute?.InternalId
+            );
+            if (!portfolioAttribute ||
+                portfolioAttribute.Attribute.DataType !== constants.attributeDataType.number.Id) {
+                throw new Error(`Impact ${impact.Id} must reference a numeric attribute of its portfolio.`);
+            }
+        }
+    }
+};
+
+const validateTransferBalances = (
+    transaction: I.Transaction
+): asserts transaction is I.Transaction & {DestinationPortfolio: I.Portfolio} => {
+    if (!Number.isFinite(transaction.Value) || transaction.Value <= 0)
+        throw new Error(`Transfer transaction ${transaction.Id} has an invalid value.`);
+
+    if (!transaction.Portfolio?.InternalId)
+        throw new Error(`Transfer transaction ${transaction.Id} has no locally persisted source portfolio.`);
+
+    if (!transaction.DestinationPortfolio?.InternalId)
+        throw new Error(`Transfer transaction ${transaction.Id} has no locally persisted destination portfolio.`);
+
+    if (transaction.Portfolio.InternalId === transaction.DestinationPortfolio.InternalId)
+        throw new Error(`Transfer transaction ${transaction.Id} cannot use the same source and destination portfolio.`);
+};
+
+const validateTransactionForBalance = (transaction: I.Transaction): void => {
+    if (transaction.Operation.Type === constants.operationType.transfer.Id)
+        validateTransferBalances(transaction);
+    else
+        validateTransactionImpacts(transaction);
+};
+
+const applyImpactToBalance = async ( transaction: I.Transaction,
+                                                                     impact: I.TransactionImpact,
+                                                                     reverse: boolean,
+                                                                     executeSync: boolean) => {
+
+
+    const isAddition = impact.OperationType === constants.transactionImpactOperationType.addition.Id;
+    const calculateBalance: I.CalculateBalance = {
+        Year: moment(transaction.DataCriacao).year(),
+        Month: moment(transaction.DataCriacao).month(),
+        OperationType: transaction.Operation.Type,
+        Salary: transaction.Operation.Salary,
+        Value: impact.Value * (reverse ? -1 : 1),
+        Portfolio: impact.Portfolio,
+        CalculateBalanceType: isAddition
+            ? constants.calculateBalanceType.inflow
+            : constants.calculateBalanceType.outflow
+    };
+
+    await balanceCalculation(calculateBalance, executeSync);
+};
+
+const addPortfolioAttributeDelta = (
+    deltas: Map<string, PortfolioAttributeDelta>,
+    impact: I.TransactionImpact,
+    reverse: boolean
+) => {
+    const portfolioInternalId = impact.Portfolio.InternalId;
+    const portfolioAttributeInternalId = impact.PortfolioAttribute.InternalId;
+    const direction = impact.OperationType === constants.transactionImpactOperationType.addition.Id ? 1 : -1;
+    const delta = impact.Value * direction * (reverse ? -1 : 1);
+    const key = `${portfolioInternalId}:${portfolioAttributeInternalId}`;
+    const existing = deltas.get(key);
+
+    deltas.set(key, {
+        portfolioInternalId,
+        portfolioAttributeInternalId,
+        delta: (existing?.delta ?? 0) + delta
+    });
+};
+
+const applyTransactionImpacts = async (transaction: I.Transaction,
+                                                                       reverse: boolean,
+                                                                       executeSync: boolean,
+                                                                       attributeDeltas: Map<string, PortfolioAttributeDelta>) => {
+
+    if (transaction.Operation.Type === constants.operationType.transfer.Id) {
+        validateTransferBalances(transaction);
+
+        await applyImpactToBalance(transaction, {
+            InternalId: 0,
+            Id: 0,
+            Value: transaction.Value,
+            Portfolio: transaction.Portfolio,
+            PortfolioAttribute: null,
+            ImpactType: constants.transactionImpactType.deduction.Id,
+            OperationType: constants.transactionImpactOperationType.subtraction.Id,
+            AppliedToValue: 1,
+            IsOrigin: 1
+        }, reverse, executeSync);
+
+        await applyImpactToBalance(transaction, {
+            InternalId: 0,
+            Id: 0,
+            Value: transaction.Value,
+            Portfolio: transaction.DestinationPortfolio,
+            PortfolioAttribute: null,
+            ImpactType: constants.transactionImpactType.deduction.Id,
+            OperationType: constants.transactionImpactOperationType.addition.Id,
+            AppliedToValue: 1,
+            IsOrigin: 0
+        }, reverse, executeSync);
         return;
-    
-    let executeSync = true;
-    if (sourceTransaction !== null && destTransaction !== null && !sourceTransaction.Consolidated)
-        executeSync = false;
-    
-    if (sourceTransaction !== null && sourceTransaction.Consolidated) {
-        sourceTransaction.Value = sourceTransaction.Value * -1;
-        await calculateBalanceByTransaction(sourceTransaction, executeSync);
     }
 
-    if (destTransaction !== null && destTransaction.Consolidated) 
-        await calculateBalanceByTransaction(destTransaction, true);
+    validateTransactionImpacts(transaction);
+
+    for (const impact of transaction.Impacts ?? []) {
+        if (isBalanceImpact(impact)) {
+            await applyImpactToBalance(transaction, impact, reverse, executeSync);
+        } else {
+            addPortfolioAttributeDelta(attributeDeltas, impact, reverse);
+        }
+    }
+};
+
+const applyPortfolioAttributeDeltas = async (
+    deltas: Map<string, PortfolioAttributeDelta>,
+    executeSync: boolean
+) => {
+    const nonZeroDeltas = Array.from(deltas.values()).filter(item => item.delta !== 0);
+    if (nonZeroDeltas.length === 0)
+        return;
+
+    const login = await getUserLoginEncrypt();
+    const deltasByPortfolio = new Map<number, PortfolioAttributeDelta[]>();
+    for (const delta of nonZeroDeltas) {
+        const portfolioDeltas = deltasByPortfolio.get(delta.portfolioInternalId) ?? [];
+        portfolioDeltas.push(delta);
+        deltasByPortfolio.set(delta.portfolioInternalId, portfolioDeltas);
+    }
+
+    for (const [portfolioInternalId, portfolioDeltas] of Array.from(deltasByPortfolio.entries())) {
+        const portfolio = await selectPortfolioByInternalId(login, portfolioInternalId);
+        if (!portfolio)
+            throw new Error(`Portfolio ${portfolioInternalId} was not found locally.`);
+
+        const updatedAttributes: I.PortfolioAttribute[] = [];
+        for (const delta of portfolioDeltas) {
+            const attribute = portfolio.Attributes?.find(
+                item => item.InternalId === delta.portfolioAttributeInternalId
+            );
+            if (!attribute)
+                throw new Error(`Portfolio attribute ${delta.portfolioAttributeInternalId} was not found locally.`);
+
+            attribute.ValueNumber = Math.round(((attribute.ValueNumber ?? 0) + delta.delta) * 100) / 100;
+            attribute.ActionType = constants.portfolioActionType.calculated.Id;
+            attribute.DataAlteracao = getDate();
+            updatedAttributes.push(attribute);
+        }
+
+        portfolio.DataAlteracao = getDate();
+        if (executeSync) {
+            const response =             await alterPortfolio(portfolio);
+            if (!response?.success || response.data == null)
+                throw new Error(response?.error ?? `Could not synchronize portfolio ${portfolio.Id}.`);
+        } else {
+            const database = await openDatabase();
+            for (const attribute of updatedAttributes)
+                await updatePortfolioAttribute(attribute, database);
+        }
+    }
+};
+
+export const calculateBalanceByTransactionFromUpdate = async (
+    sourceTransaction: I.Transaction | null,
+    destTransaction: I.Transaction | null
+) => {
+    if (!validateNeedRecalculate(sourceTransaction, destTransaction))
+        return;
+
+    if (sourceTransaction?.Consolidated)
+        validateTransactionForBalance(sourceTransaction);
+    if (destTransaction?.Consolidated)
+        validateTransactionForBalance(destTransaction);
+
+    const attributeDeltas = new Map<string, PortfolioAttributeDelta>();
+    if (sourceTransaction !== null && sourceTransaction.Consolidated) {
+        await applyTransactionImpacts(sourceTransaction, true, true, attributeDeltas);
+    }
+
+    if (destTransaction !== null && destTransaction.Consolidated)
+        await applyTransactionImpacts(destTransaction, false, true, attributeDeltas);
+
+    await applyPortfolioAttributeDeltas(attributeDeltas, true);
 }
 
 export const calculateBalanceByTransaction = async (transaction: I.Transaction, executeSync: boolean) => {
-    
-    let calculateBalance: I.CalculateBalance = {} as I.CalculateBalance;
-    calculateBalance.Year = moment(transaction.DataCriacao).year();
-    calculateBalance.Month = moment(transaction.DataCriacao).month();
-
-    calculateBalance.OperationType = transaction.Operation.Type;
-    calculateBalance.Salary = transaction.Operation.Salary;
-    calculateBalance.Value = transaction.Value;
-
-    if (transaction.Operation.Type === constants.operationType.revenue.Id) {
-        calculateBalance.CalculateBalanceType = constants.calculateBalanceType.inflow;
-        calculateBalance.Portfolio = transaction.Portfolio;
-        await balanceCalculation(calculateBalance, executeSync);
-        
-    } else if (transaction.Operation.Type === constants.operationType.expense.Id) {
-        calculateBalance.CalculateBalanceType = constants.calculateBalanceType.outflow;
-        calculateBalance.Portfolio = transaction.Portfolio;
-        await balanceCalculation(calculateBalance, executeSync);
-        
-    } else if (transaction.Operation.Type === constants.operationType.transfer.Id) {
-        calculateBalance.CalculateBalanceType = constants.calculateBalanceType.outflow;
-        calculateBalance.Portfolio = transaction.Portfolio;
-        
-        await balanceCalculation(calculateBalance, executeSync);
-
-        calculateBalance.CalculateBalanceType = constants.calculateBalanceType.inflow;
-        calculateBalance.Portfolio = transaction.DestinationPortfolio ?? {} as I.Portfolio;
-        await balanceCalculation(calculateBalance, executeSync);
-    }
-    
+    const attributeDeltas = new Map<string, PortfolioAttributeDelta>();
+    await applyTransactionImpacts(transaction, false, executeSync, attributeDeltas);
+    await applyPortfolioAttributeDeltas(attributeDeltas, executeSync);
 }
 
 export const balanceCalculation = async (calculateBalance: I.CalculateBalance, executeSync: boolean) => {

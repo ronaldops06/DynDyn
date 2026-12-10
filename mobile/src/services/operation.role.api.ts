@@ -1,22 +1,13 @@
 import {Alert} from "react-native";
 import * as I from "../interfaces/interfaces";
 import {del, getPaginated, post, put} from "./api";
-import {Action, StatusHttp} from "../enums/enums";
+import {Action} from "../enums/enums";
 import {validateLogin} from "./helper.api";
 
-export const validateResponse = (action: Action, response: I.Response) => {
+export const validateResponse = (_action: Action, response: I.Response) => {
     if (!response.success) {
         Alert.alert("Erro!", response.error);
         return false;
-    }
-
-    if (response.status == StatusHttp.Created && action != Action.Get) {
-        if (action == Action.Post)
-            Alert.alert("Sucesso!", "Papel de operação cadastrado com sucesso.");
-        else if (action == Action.Put)
-            Alert.alert("Sucesso!", "Papel de operação atualizado com sucesso.");
-        else if (action == Action.Delete)
-            Alert.alert("Sucesso!", "Papel de operação excluído com sucesso.");
     }
 
     return true;

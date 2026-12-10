@@ -2,6 +2,7 @@ import React, {useEffect, useState} from "react";
 import {Alert, ScrollView, Text, TouchableOpacity, View} from "react-native";
 import {CustomAlert} from "../../../../components/CustomAlert";
 import {PageRegister} from "../../../../components/Page";
+import {showSuccessToast} from "../../../../components/toast";
 import Picker from "../../../../components/CustomPicker";
 import {Chip} from "react-native-paper";
 import RuleIcon from "../../../../assets/rule.svg";
@@ -61,6 +62,8 @@ const TotalizerRoleCreate = ({navigation, route}) => {
             async () => {
                 let response = await excludeTotalizerRole(totalizerId, totalizerInternalId);
                 validateLogin(response, navigation);
+                if (response.success)
+                    showSuccessToast("Papel de totalizador excluído com sucesso.");
                 validateSuccess(response, navigation, 'TotalizerRole');
             }
         );
@@ -141,6 +144,11 @@ const TotalizerRoleCreate = ({navigation, route}) => {
         
         setLoading(false);
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Papel de totalizador atualizado com sucesso."
+                : "Papel de totalizador cadastrado com sucesso.");
+        }
         validateSuccess(response, navigation, 'TotalizerRole');
     }
 

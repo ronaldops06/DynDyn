@@ -3,6 +3,7 @@ import {Alert, ScrollView, Text, View} from 'react-native';
 import TextInput from "../../../components/CustomTextInput";
 import Select from "../../../components/Select";
 import {PageRegister} from "../../../components/Page";
+import {showSuccessToast} from "../../../components/toast";
 import CheckBox from "../../../components/CheckBox";
 import TextArea from "../../../components/TextArea";
 import AuxiliaryButton from "../../../components/AuxiliaryButton";
@@ -76,6 +77,8 @@ const AttributeCreate = ({navigation, route}: { navigation: any, route: any }) =
                     onPress: async () => {
                         let response = await excludeAttribute(attributeId, attributeInternalId);
                         validateLogin(response, navigation);
+                        if (response.success)
+                            showSuccessToast("Atributo excluído com sucesso.");
                         validateSuccess(response, navigation, sourceScreen);
                     }
                 }
@@ -187,6 +190,11 @@ const AttributeCreate = ({navigation, route}: { navigation: any, route: any }) =
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Atributo atualizado com sucesso."
+                : "Atributo cadastrado com sucesso.");
+        }
         validateSuccess(response, navigation, sourceScreen, reference);
     };
 

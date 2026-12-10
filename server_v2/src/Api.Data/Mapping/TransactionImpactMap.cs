@@ -30,6 +30,9 @@ namespace Api.Data.Mapping
             builder.Property(u => u.AppliedToValue)
                 .IsRequired();
 
+            builder.Property(u => u.IsOrigin)
+                .IsRequired();
+
             builder.Property(u => u.DataCriacao);
 
             builder.Property(u => u.DataAlteracao);

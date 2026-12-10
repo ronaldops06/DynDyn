@@ -4,6 +4,7 @@ import TextInput from "../../../components/CustomTextInput";
 import Select from "../../../components/Select";
 import {PageRegister} from "../../../components/Page";
 import CheckBox from "../../../components/CheckBox";
+import {showSuccessToast} from "../../../components/toast";
 
 import {constants} from "../../../constants";
 import * as I from "../../../interfaces/interfaces";
@@ -65,6 +66,8 @@ const CategoryCreate = ({navigation, route}: {navigation: any, route: any}) => {
                     onPress: async () => {
                         let response = await excludeCategory(categoryId, categoryInternalId);
                         validateLogin(response, navigation);
+                        if (response.success)
+                            showSuccessToast("Categoria excluída com sucesso.");
                         validateSuccess(response, navigation, sourceScreen);
                     }
                 }
@@ -110,6 +113,11 @@ const CategoryCreate = ({navigation, route}: {navigation: any, route: any}) => {
         setLoading(false);
 
         validateLogin(response, navigation);
+        if (response.success) {
+            showSuccessToast(isEditing
+                ? "Categoria atualizada com sucesso."
+                : "Categoria cadastrada com sucesso.");
+        }
         validateSuccess(response, navigation, sourceScreen, reference);
     };
 

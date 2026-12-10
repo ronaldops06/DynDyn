@@ -168,7 +168,7 @@ export const updatePortfolio = async (userLogin: string, portfolio: Portfolio) =
         + ', parent_portfolio_id = ?'
         + ', data_criacao = ?'
         + ', data_alteracao = ?'
-        + 'WHERE internal_id = ?',
+        + ' WHERE internal_id = ?',
         [Id,
             Name,
             Description,
@@ -204,7 +204,7 @@ export const updatePortfolio = async (userLogin: string, portfolio: Portfolio) =
             : parseSaoPauloDateTime(existingDate)?.getTime() ?? Number.NaN;
 
         return existing != null && Number.isFinite(incomingTimestamp) &&
-            incomingTimestamp > existingTimestamp;
+            incomingTimestamp >= existingTimestamp;
     });
 
     for (const item of remove) {
@@ -283,7 +283,7 @@ export const insertPortfolioAttribute = async (userLogin: string, portfolioInter
             ValueNumber,
             ValueBoolean,
             formatSaoPauloDateTime(ValueDate),
-            AttributeOption?.InternalId,
+            AttributeOption?.InternalId ?? null,
             ActionType,
             Status,
             Attribute.InternalId,
@@ -312,13 +312,13 @@ export const updatePortfolioAttribute = async (portfolioAttribute: PortfolioAttr
         '  , attribute_id = ?' +
         '  , data_criacao = ?' +
         '  , data_alteracao = ?' +
-        + ' WHERE internal_id = ?',
+        ' WHERE internal_id = ?',
         [ Id,
             ValueText,
             ValueNumber,
             ValueBoolean,
             formatSaoPauloDateTime(ValueDate),
-            AttributeOption?.InternalId,
+            AttributeOption?.InternalId ?? null,
             ActionType,
             Status,
             Attribute.InternalId,
