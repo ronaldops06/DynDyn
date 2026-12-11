@@ -20,7 +20,14 @@ export type RootStackParamList = {
     Account: undefined;
     AccountCreate: { isEditing: boolean, data: I.Portfolio | null, sourceScreen: string | null, reference: string } | undefined;
     Transaction: undefined;
-    TransactionCreate: {isEditing: boolean, internalId: number | null, sourceScreen?: string } | undefined;
+    TransactionCreate: {
+        isEditing: boolean,
+        internalId: number | null,
+        sourceScreen?: string,
+        reference?: string,
+        referenceId?: number,
+        actionNavigation?: boolean
+    } | undefined;
     TransactionIncidence: {isEditing: boolean, data: I.Transaction | null } | undefined;
     Category: { actionNavigation: string } | undefined;
     CategoryCreate: {isEditing: boolean, data: I.Category | null, sourceScreen: string | null, reference: string } | undefined;

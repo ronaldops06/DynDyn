@@ -100,7 +100,11 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
             if (route.params?.incidences) {
                 setIncidences(route.params?.incidences);
             }
-        }, [route.params?.actionNavigation])
+        }, [
+            route.params?.actionNavigation,
+            route.params?.reference,
+            route.params?.referenceId,
+        ])
     );
 
     useEffect(() => {
@@ -148,6 +152,18 @@ const TransactionCreate = ({navigation, route}: { navigation: any, route: any })
         }
         stepInput.current?.focus();
     }, [typeSelected]);
+
+    useEffect(() => {
+        if (isLoadingLists)
+            return;
+
+        if (route.params?.reference !== constants.operations.portfolio)
+            return;
+
+        const referenceId = route.params?.referenceId;
+        if (referenceId && portfolios.some(item => item.Id === referenceId))
+            setValuePortfolio(referenceId);
+    }, [isLoadingLists, portfolios, route.params?.reference, route.params?.referenceId]);
 
     const getLists = async () => {
         setIsLoadingLists(true);

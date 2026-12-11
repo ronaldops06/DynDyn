@@ -24,6 +24,7 @@ import SwipeItem from "../../../../components/SwipeItem";
 import {loadTransactionsByOperationInternalId} from "../../../../controller/transaction.controller";
 import {CustomAlert} from "../../../../components/CustomAlert";
 import {findTransactionImpactIndex, getDeductionTypeByOperationType} from "../../transaction-utils";
+import OtherTransactionsModal from "./OtherTransactionsModal";
 
 const TransactionIncidence = ({navigation, route}: { navigation: any, route: any }) => {
     const {theme} = useTheme();
@@ -33,6 +34,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     const [loading, setLoading] = useState(false);
     const [transactionData, setTransactionData] = useState<Transaction>(null);
     const [lastTransaction, setLastTransaction] = useState<Transaction>(null);
+    const [showOtherTransactionsModal, setShowOtherTransactionsModal] = useState(false);
     const [deductions, setDeductions] = useState<TransactionImpact[]>([]);
     const [impacts, setImpacts] = useState<TransactionImpact[]>([]);
     const [totalAbatimentos, setTotalAbatimentos] = useState(0);
@@ -157,17 +159,23 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
         setShowModalIncidence(true);
     };
     
-    const handleReuseConfiguration = async () => {
+    const confirmReuseConfiguration = async (sourceTransaction: Transaction) => {
         await CustomAlert("Atenção!",
             "As suas configurações atuais serão perdidas. Deseja continuar?",
             async () => {
-                applyReuseConfiguration();
+                applyReuseConfiguration(sourceTransaction);
             });
     };
+
+    const handleReuseConfiguration = async () => {
+        if (lastTransaction) {
+            await confirmReuseConfiguration(lastTransaction);
+        }
+    };
     
-    const applyReuseConfiguration = () => {
+    const applyReuseConfiguration = (sourceTransaction: Transaction) => {
         const currentOriginDeductions = deductions.filter(item => item.IsOrigin === 1);
-        const reusedDeductions = (lastTransaction.Impacts ?? []).filter(item =>
+        const reusedDeductions = (sourceTransaction.Impacts ?? []).filter(item =>
             item.ImpactType === constants.transactionImpactType.deduction.Id &&
             item.IsOrigin !== 1
         );
@@ -182,7 +190,7 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
         }
         
         const currentOriginImpacts = impacts.filter(item => item.IsOrigin === 1);
-        const reusedImpacts = (lastTransaction.Impacts ?? []).filter(item =>
+        const reusedImpacts = (sourceTransaction.Impacts ?? []).filter(item =>
             item.ImpactType === constants.transactionImpactType.incidence.Id &&
             item.IsOrigin !== 1
         );
@@ -190,7 +198,12 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
     }
 
     const handleViewOtherTransactions = () => {
-        Alert.alert("Ver Transações", "Ver outras transações desta operação");
+        setShowOtherTransactionsModal(true);
+    };
+
+    const handleSelectOtherTransaction = async (transaction: Transaction) => {
+        setShowOtherTransactionsModal(false);
+        await confirmReuseConfiguration(transaction);
     };
 
     const handleCancel = () => {
@@ -342,6 +355,13 @@ const TransactionIncidence = ({navigation, route}: { navigation: any, route: any
             onBackClick={handleBackClick}
         >
             <View style={incidenceStyle.container}>
+                <OtherTransactionsModal
+                    show={showOtherTransactionsModal}
+                    setShow={setShowOtherTransactionsModal}
+                    operationInternalId={transactionData?.Operation.InternalId}
+                    currentTransactionInternalId={transactionData?.InternalId}
+                    onSelect={handleSelectOtherTransaction}
+                />
                 {transactionData && (
                     <View style={incidenceStyle.transactionCard}>
                         <View style={incidenceStyle.cardHeader}>
