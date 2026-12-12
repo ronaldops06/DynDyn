@@ -37,6 +37,7 @@ const Home = ({navigation, route}) => {
     const [loading, setLoading] = useState(false);
     const [user, setUser] = useState<I.User>({} as I.User);
     const [balanceTotal, setBalanceTotal] = useState<number>(0);
+    const [portfolioTotal, setPortfolioTotal] = useState<number>(0);
     const [transactionTotals, setTransactionTotals] = useState<I.TransactionTotals>({} as I.TransactionTotals);
     const [showValue, setShowValue] = useState(false);
 
@@ -75,11 +76,11 @@ const Home = ({navigation, route}) => {
         groupsPortfolios.push(constants.portfolioGroupType.ativo.contasBancarias.Id);
         groupsPortfolios.push(constants.portfolioGroupType.passivo.contasBancarias.Id);
 
-        //Carrega as contas novamente para pegar os saldos atualizados, na primeira página
-        responsePortfolios = await loadAllPortfolioInternal(null, groupsPortfolios, null);
+        //Carrega todos os portfólios para calcular o saldo geral e o saldo das contas bancárias
+        responsePortfolios = await loadAllPortfolioInternal(null, null, null);
 
-        const total = sumBalanceTotal(responsePortfolios);
-        setBalanceTotal(total);
+        setPortfolioTotal(sumBalanceTotal(responsePortfolios));
+        setBalanceTotal(sumBalanceTotal(responsePortfolios, groupsPortfolios));
 
         //TODO: Futuramente o período deverá vir de configuração e não ser setado diretamente no código
         let date = new Date();
@@ -91,9 +92,12 @@ const Home = ({navigation, route}) => {
         setLoading(false);
     };
 
-    const sumBalanceTotal = (response: I.Response): number => {
+    const sumBalanceTotal = (response: I.Response, groupsPortfolios?: number[]): number => {
         return response.data.reduce((soma, item) => {
-            return item.ParentPortfolio === null ? soma + item.BalanceTotals.Value : soma
+            const matchesGroup = !groupsPortfolios || groupsPortfolios.includes(item.Group);
+            return item.ParentPortfolio === null && matchesGroup
+                ? soma + Number(item.BalanceTotals?.Value ?? 0)
+                : soma;
         }, 0);
     };
 
@@ -268,7 +272,7 @@ const Home = ({navigation, route}) => {
                         <View style={homeStyle.areaDashboard} onTouchEndCapture={() => goTo('Portfolio')}>
                             <View style={homeStyle.row}>
                                 <PortfolioIcon width="32" height="32" fill={theme.colors.primaryIconDashboard}/>
-                                <Text style={homeStyle.textDashboard}>R$ 2.000.000,00</Text>
+                                <Text style={homeStyle.textDashboard}>R$ {portfolioTotal.toFixed(2)}</Text>
                             </View>
                             <NextIcon style={homeStyle.iconNext} width="40" height="40"
                                       fill={theme.colors.primaryIconDashboard}/>

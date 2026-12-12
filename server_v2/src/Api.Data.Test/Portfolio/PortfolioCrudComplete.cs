@@ -90,6 +90,14 @@ namespace Api.Data.Test.Portfolio
                     UserId = userCreated.Id,
                     Options = new List<AttributeOptionEntity>()
                 });
+                var secondAttribute = await new AttributeRepository(context).InsertAsync(new AttributeEntity
+                {
+                    Name = "Reserva",
+                    DataType = AttributeDataType.Number,
+                    Status = StatusType.Ativo,
+                    UserId = userCreated.Id,
+                    Options = new List<AttributeOptionEntity>()
+                });
 
                 PortfolioEntity portfolioEntity = new PortfolioEntity()
                 {
@@ -113,6 +121,14 @@ namespace Api.Data.Test.Portfolio
                             Status = StatusType.Ativo,
                             UserId = userCreated.Id,
                             ValueNumber = 100
+                        },
+                        new()
+                        {
+                            AttributeId = secondAttribute.Id,
+                            ActionType = AttributeActionType.Informed,
+                            Status = StatusType.Ativo,
+                            UserId = userCreated.Id,
+                            ValueNumber = 200
                         }
                     }
                 };
@@ -121,8 +137,19 @@ namespace Api.Data.Test.Portfolio
                 AplicaTesteCampos(portfolioEntity, _registroCriado);
                 Assert.True(_registroCriado.Id > 0);
 
-                portfolioEntity.Attributes.Single().PortfolioId = 0;
-                portfolioEntity.Attributes.Single().Portfolio = null;
+                context.ChangeTracker.Clear();
+                portfolioEntity.User = new UserEntity { Id = userCreated.Id };
+                foreach (var portfolioAttribute in portfolioEntity.Attributes)
+                {
+                    portfolioAttribute.PortfolioId = 0;
+                    portfolioAttribute.Portfolio = null;
+                    portfolioAttribute.User = new UserEntity { Id = userCreated.Id };
+                }
+
+                _repositorio.UnchangedParentAccount(portfolioEntity);
+                Assert.Same(portfolioEntity.User, portfolioEntity.Attributes[0].User);
+                Assert.Same(portfolioEntity.User, portfolioEntity.Attributes[1].User);
+
                 portfolioEntity.Status = StatusType.Inativo;
 
                 var _registroAtualizado = await _repositorio.UpdateAsync(portfolioEntity);
@@ -133,7 +160,8 @@ namespace Api.Data.Test.Portfolio
 
                 var _registroSelecionado = await _repositorio.SelectByIdAsync(userCreated.Id, _registroAtualizado.Id);
                 AplicaTesteCampos(portfolioEntity, _registroSelecionado);
-                Assert.Equal(_registroAtualizado.Id, Assert.Single(_registroSelecionado.Attributes).PortfolioId);
+                Assert.All(_registroSelecionado.Attributes, attribute =>
+                    Assert.Equal(_registroAtualizado.Id, attribute.PortfolioId));
 
                 var _todosRegistros = await _repositorio.SelectAsync(userCreated.Id);
                 Assert.NotNull(_todosRegistros);

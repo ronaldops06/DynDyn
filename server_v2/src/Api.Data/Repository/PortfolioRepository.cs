@@ -219,29 +219,11 @@ namespace Api.Data.Repository
                 _context.Entry(portfolioEntity.ParentPortfolio).State = EntityState.Unchanged;
             }
             
-            if (portfolioEntity.User != null)
-            {
-                var existingEntry = _context.ChangeTracker.Entries<UserEntity>()
-                    .FirstOrDefault(e => e.Entity.Id == portfolioEntity.User.Id);
-
-                if (existingEntry != null)
-                    _context.Entry(existingEntry.Entity).State = EntityState.Detached;
-
-                _context.Entry(portfolioEntity.User).State = EntityState.Unchanged;
-            }
+            portfolioEntity.User = GetTrackedUser(portfolioEntity.User);
             
-            foreach (var portfolioAttribute in portfolioEntity.Attributes)
+            foreach (var portfolioAttribute in portfolioEntity.Attributes ?? new List<PortfolioAttributeEntity>())
             {
-                if (portfolioAttribute.User != null)
-                {
-                    var existingEntry = _context.ChangeTracker.Entries<UserEntity>()
-                        .FirstOrDefault(e => e.Entity.Id == portfolioAttribute.User.Id);
-
-                    if (existingEntry != null)
-                        _context.Entry(existingEntry.Entity).State = EntityState.Detached;
-
-                    _context.Entry(portfolioAttribute.User).State = EntityState.Unchanged;
-                }
+                portfolioAttribute.User = GetTrackedUser(portfolioAttribute.User);
                 
                 if (portfolioAttribute?.Attribute != null)
                 {
@@ -278,6 +260,21 @@ namespace Api.Data.Repository
                     }
                 }
             }
+        }
+
+        private UserEntity GetTrackedUser(UserEntity user)
+        {
+            if (user == null)
+                return null;
+
+            var existingEntry = _context.ChangeTracker.Entries<UserEntity>()
+                .FirstOrDefault(e => e.Entity.Id == user.Id);
+
+            if (existingEntry != null)
+                return existingEntry.Entity;
+
+            _context.Entry(user).State = EntityState.Unchanged;
+            return user;
         }
         
         protected IQueryable<PortfolioEntity> QueryableIncludeRelations(IQueryable<PortfolioEntity> query)
