@@ -85,6 +85,23 @@ const PortfolioView = ({navigation, route}: {navigation: any, route: any}) => {
         });
     };
 
+    const handleNewTransaction = () => {
+        navigation.navigate("MainTab", {
+            screen: "Transaction",
+            params: {
+                screen: "TransactionCreate",
+                params: {
+                    isEditing: false,
+                    internalId: null,
+                    sourceScreen: "PortfolioView",
+                    reference: constants.operations.portfolio,
+                    referenceId: data.Id,
+                    actionNavigation: true
+                },
+            },
+        });
+    };
+
     const handleMenu = () => {
         // Implementar menu de opções
     };
@@ -156,7 +173,9 @@ const PortfolioView = ({navigation, route}: {navigation: any, route: any}) => {
     const renderActionItems = () => {
         return (
             <View>
-                <TouchableOpacity style={portfolioViewStyle.actionItemContainer}>
+                <TouchableOpacity
+                    style={portfolioViewStyle.actionItemContainer}
+                >
                     <View style={portfolioViewStyle.actionItemContent}>
                         <View style={portfolioViewStyle.actionItemIcon}>
                             <DocumentIcon width={20} height={20} fill={theme.colors.quaternaryIcon}/>
@@ -171,7 +190,10 @@ const PortfolioView = ({navigation, route}: {navigation: any, route: any}) => {
                     <Icon name="next" size={24} color={theme.colors.quaternaryIcon}/>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={portfolioViewStyle.actionItemContainer}>
+                <TouchableOpacity 
+                    style={portfolioViewStyle.actionItemContainer}
+                    onPress={handleNewTransaction}
+                >
                     <View style={portfolioViewStyle.actionItemContent}>
                         <View style={portfolioViewStyle.actionItemIcon}>
                             <PlusIcon width={20} height={20} fill={theme.colors.quaternaryIcon}/>

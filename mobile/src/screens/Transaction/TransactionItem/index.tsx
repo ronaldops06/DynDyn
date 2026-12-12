@@ -1,7 +1,6 @@
 import React, {useRef, useState} from 'react';
 import {GestureResponderEvent, Pressable, Text, View} from 'react-native';
 import Moment from 'moment';
-import moment from "moment/moment";
 import DoneIcon from '../../../assets/done.svg';
 import MoneyInIcon from '../../../assets/money_in.svg';
 import MoneyOutIcon from '../../../assets/money_out.svg';
@@ -13,10 +12,19 @@ import StatusIcon from "../../../assets/done.svg";
 
 import * as I from '../../../interfaces/interfaces';
 import {TypesTransaction} from '../../../enums/enums';
-import {parseSaoPauloDateTime} from '../../../dateTime';
+import {formatSaoPauloDateTime, parseSaoPauloDateTime} from '../../../dateTime';
 
 import {useTheme} from '../../../contexts/ThemeContext';
 import {getTransactionItemStyle} from './styles';
+
+const getSaoPauloCalendarDay = (date: Date): number => {
+    const [year, month, day] = formatSaoPauloDateTime(date)
+        .slice(0, 10)
+        .split('-')
+        .map(Number);
+
+    return Date.UTC(year, month - 1, day) / 86_400_000;
+};
 
 interface TransactionItemParms {
     data: I.TransactionView,
@@ -124,16 +132,18 @@ const TransactionItem = React.memo((props: TransactionItemParms) => {
     };
     
     const renderDateAlert = (data: I.TransactionView) => {
-        let dateNow = new Date(moment().utc(true).format('YYYY-MM-DDTHH:mm:ss.SSS'));
-        let alertDate = new Date(moment(dateNow.setDate(dateNow.getDate() - 5)).format('YYYY-MM-DDTHH:mm:ss.SSS'));
+        const creationDate = parseSaoPauloDateTime(data.DataCriacao);
+        if (data.Consolidated || !creationDate)
+            return null;
 
-        let creationDate = parseSaoPauloDateTime(data.DataCriacao);
+        const daysFromToday = getSaoPauloCalendarDay(creationDate) -
+            getSaoPauloCalendarDay(new Date());
 
         return (
             <>
-                {!data.Consolidated && creationDate <= alertDate && creationDate > dateNow &&
+                {daysFromToday >= 0 && daysFromToday <= 2 &&
                     <WarningIcon width="20" height="20" fill={theme.colors.sextenaryIcon}/>}
-                {!data.Consolidated && creationDate <= dateNow &&
+                {daysFromToday <= -1 &&
                     <EventBusyIcon width="20" height="20" fill={theme.colors.septenaryIcon}/>}
             </>
         );
