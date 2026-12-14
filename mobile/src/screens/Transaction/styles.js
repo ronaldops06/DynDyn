@@ -24,7 +24,7 @@ export const getTransactionStyle = (theme) => StyleSheet.create({
         justifyContent: "center",
     },
     viewDateTitle: {
-        width: 140,
+        width: 160,
         justifyContent: "center",
         alignItems: "center"
     },
@@ -40,7 +40,8 @@ export const getTransactionStyle = (theme) => StyleSheet.create({
     textDateTitle: {
         color: theme.colors.tertiaryTextColor,
         fontSize: 17,
-        fontWeight: "bold"
+        fontWeight: "bold",
+        textDecorationLine: "underline"
     },
     buttonNext: {
         flex: 1,

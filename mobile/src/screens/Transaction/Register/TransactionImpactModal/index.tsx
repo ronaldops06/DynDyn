@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {ActivityIndicator, Alert, ScrollView, Text, View} from "react-native";
 import CurrencyInput from "react-native-currency-input";
-import BottomModal from "../../../../components/BottomModal";
+import BottomModal from "../../../../components/Modal/BottomModal";
 import Button from "../../../../components/Button";
 import CheckBox from "../../../../components/CheckBox";
 import Select from "../../../../components/Select";

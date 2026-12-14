@@ -1,6 +1,6 @@
 import React, {useState} from "react";
 import {StyleProp, Text, TextInput, TouchableOpacity, View, ViewStyle} from "react-native";
-import BottomModal from "../BottomModal";
+import BottomModal from "../Modal/BottomModal";
 import CustomScroll from "../CustomScroll";
 import TextItem from "../CustomTextInput";
 import ExpandIcon from "../../assets/expand.svg";

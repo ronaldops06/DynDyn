@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from "react";
 import {ScrollView, View} from "react-native";
 import Moment from "moment";
-import BottomModal from "../../../components/BottomModal";
+import BottomModal from "../../../components/Modal/BottomModal";
 import Select from "../../../components/Select";
 import CheckBox from "../../../components/CheckBox";
 import RadioGroupCustom from "../../../components/RarioGroupCustom";

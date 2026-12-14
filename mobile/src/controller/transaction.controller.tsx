@@ -64,33 +64,34 @@ const resolveTransactionImpacts = async (
     cache?: TransactionResolutionCache
 ) => {
     for (const impact of transaction.Impacts ?? []) {
-        const portfolio = impact.Portfolio;
+        let portfolio = impact.Portfolio;
         if (!portfolio) {
             throw new Error(`Transaction impact ${impact.Id} does not include a portfolio.`);
         }
 
         if (!portfolio.InternalId) {
-            impact.Portfolio = cache
+            portfolio = cache
                 ? await loadCachedEntity(
                     cache.portfolios,
                     portfolio.Id,
                     () => loadInternalPortfolio(portfolio)
                 )
                 : await loadInternalPortfolio(portfolio);
+            impact.Portfolio = portfolio;
         }
 
-        if (!impact.Portfolio.InternalId) {
-            throw new Error(`Portfolio ${impact.Portfolio.Id} for transaction impact ${impact.Id} was not persisted locally.`);
+        if (!portfolio.InternalId) {
+            throw new Error(`Portfolio ${portfolio.Id} for transaction impact ${impact.Id} was not persisted locally.`);
         }
 
         if (impact.PortfolioAttribute && !impact.PortfolioAttribute.InternalId) {
             const portfolioAttributeId = impact.PortfolioAttribute.Id;
-            const portfolioAttribute = impact.Portfolio.Attributes?.find(
+            const portfolioAttribute = portfolio.Attributes?.find(
                 attribute => attribute.Id === portfolioAttributeId
             );
             if (!portfolioAttribute) {
                 throw new Error(
-                    `Portfolio attribute ${portfolioAttributeId} for portfolio ${impact.Portfolio.Id} was not found locally.`
+                    `Portfolio attribute ${portfolioAttributeId} for portfolio ${portfolio.Id} was not found locally.`
                 );
             }
 

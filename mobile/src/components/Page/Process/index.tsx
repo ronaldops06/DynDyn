@@ -1,7 +1,7 @@
 import React, {ReactNode, useCallback, useState} from "react";
 import {SafeAreaView, Text, TouchableOpacity, View} from "react-native";
 import Help from "../../Help";
-import BottomModal from "../../BottomModal";
+import BottomModal from "../../Modal/BottomModal";
 import {useFocusEffect} from "@react-navigation/native";
 import PlusIcon from "../../../assets/plus.svg";
 import HelpIcon from "../../../assets/help_outline.svg";

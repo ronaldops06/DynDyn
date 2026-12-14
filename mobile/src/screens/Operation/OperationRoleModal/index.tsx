@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {Alert, TextInput, TouchableOpacity, View} from "react-native";
-import BottomModal from "../../../components/BottomModal";
+import BottomModal from "../../../components/Modal/BottomModal";
 import {showSuccessToast} from "../../../components/toast";
 import OperationRoleItem from "./OperationRoleItem";
 import CustomScroll from "../../../components/CustomScroll";

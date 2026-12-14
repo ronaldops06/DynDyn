@@ -3,7 +3,7 @@ import {Text, TouchableOpacity, View} from "react-native";
 import {useFocusEffect} from "@react-navigation/native";
 import {StyleProp} from "react-native/Libraries/StyleSheet/StyleSheet";
 import {ViewStyle} from "react-native/Libraries/StyleSheet/StyleSheetTypes";
-import BottomModal from "../BottomModal";
+import BottomModal from "../Modal/BottomModal";
 import Button from "../Button";
 
 import {useTheme} from "../../contexts/ThemeContext";

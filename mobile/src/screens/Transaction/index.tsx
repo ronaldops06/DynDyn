@@ -3,6 +3,8 @@ import {Alert, Text, TouchableOpacity, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import _ from 'lodash';
 import CustomScroll from "../../components/CustomScroll";
+import CenterModal from "../../components/Modal/CenterModal";
+import MonthYearSelector from "../../components/MonthYearPicker";
 import {PageProcess} from "../../components/Page";
 import {showSuccessToast} from "../../components/toast";
 import {constants as pageConstants} from "../../components/Page/constants";
@@ -47,6 +49,9 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
     const transactionStyle = getTransactionStyle(theme);
 
     const [loading, setLoading] = useState(false);
+    const [showMonthYearSelector, setShowMonthYearSelector] = useState(false);
+    const [draftMonth, setDraftMonth] = useState(0);
+    const [draftYear, setDraftYear] = useState(0);
     const isSynchronizingTransactions = useRef(false);
     const isFirstRender = useRef(true);
     const [filter, setFilter] = useState<I.TransactionFilter>({} as I.TransactionFilter);
@@ -410,6 +415,17 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
         setSelectedMonth(date.getMonth());
     }
 
+    const handleMonthYearSelectorOpen = () => {
+        setDraftMonth(selectedMonth);
+        setDraftYear(selectedYear);
+        setShowMonthYearSelector(true);
+    }
+
+    const handleMonthYearSelectorApply = () => {
+        setDate(new Date(draftYear, draftMonth, 1));
+        setShowMonthYearSelector(false);
+    }
+
     return (
         <PageProcess
             headerType={pageConstants.headerType.process}
@@ -432,9 +448,13 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
                                       style={transactionStyle.buttonPrev}>
                         <NavPrevIcon width="35" height="35" fill={theme.colors.primaryIcon}/>
                     </TouchableOpacity>
-                    <View style={transactionStyle.viewDateTitle}>
+                    <TouchableOpacity
+                        style={transactionStyle.viewDateTitle}
+                        onPress={handleMonthYearSelectorOpen}
+                        disabled={loading || isSelectionMode}
+                    >
                         <Text style={transactionStyle.textDateTitle}>{months[selectedMonth]} {selectedYear}</Text>
-                    </View>
+                    </TouchableOpacity>
                     <TouchableOpacity onPress={handleRightDateClick} disabled={loading || isSelectionMode}
                                       style={transactionStyle.buttonNext}>
                         <NavNextIcon width="35" height="35" fill={theme.colors.primaryIcon}/>
@@ -495,6 +515,20 @@ const Transaction = ({navigation, route}: {navigation: any, route: any}) => {
                             onLongPress={handleTransactionLongItemClick}/>
                     )}
                 />
+                <CenterModal
+                    show={showMonthYearSelector}
+                    setShow={setShowMonthYearSelector}
+                    textButtonOk="Aplicar"
+                    onPressOk={handleMonthYearSelectorApply}
+                >
+                    <MonthYearSelector
+                        text="Mês de referência"
+                        month={draftMonth}
+                        year={draftYear}
+                        onMonthChange={setDraftMonth}
+                        onYearChange={setDraftYear}
+                    />
+                </CenterModal>
             </>
         </PageProcess>
     );

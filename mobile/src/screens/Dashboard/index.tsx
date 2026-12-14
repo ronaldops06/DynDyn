@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Alert, SafeAreaView, ScrollView, Text, TouchableOpacity, View} from 'react-native';
 import Help from "../../components/Help";
-import BottomModal from "../../components/BottomModal";
+import BottomModal from "../../components/Modal/BottomModal";
 import {useFocusEffect} from "@react-navigation/native";
 import MonthYearSelector from "../../components/MonthYearPicker";
 import PrevIcon from "../../assets/nav_prev.svg";

@@ -6,7 +6,7 @@ import Help from "../../Help";
 import PrevIcon from "../../../assets/nav_prev.svg";
 import TrashIcon from "../../../assets/trash.svg";
 import HelpIcon from "../../../assets/help_outline.svg";
-import BottomModal from "../../BottomModal";
+import BottomModal from "../../Modal/BottomModal";
 
 import {isInternetConnected} from "../../../utils";
 

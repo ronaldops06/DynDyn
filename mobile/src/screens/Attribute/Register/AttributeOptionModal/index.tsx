@@ -1,6 +1,6 @@
 import React, {useEffect, useState} from "react";
 import {Alert, View} from "react-native";
-import BottomModal from "../../../../components/BottomModal";
+import BottomModal from "../../../../components/Modal/BottomModal";
 import TextInput from "../../../../components/CustomTextInput";
 import Button from "../../../../components/Button";
 import CheckBox from "../../../../components/CheckBox";
